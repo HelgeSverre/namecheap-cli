@@ -6,6 +6,7 @@ import type { DnsEmailType, DnsRecordType } from '../../lib/api/types.js';
 import { success } from '../../lib/output.js';
 import {
   handleError,
+  parseIntOption,
   validateDomain,
   validateRecordType,
   ValidationError,
@@ -56,8 +57,11 @@ export const addCommand = new Command('add')
           name: options.name,
           type: options.type.toUpperCase() as DnsRecordType,
           address: options.value,
-          ttl: parseInt(options.ttl, 10) || 1800,
-          mxPref: options.mxPref ? parseInt(options.mxPref, 10) : undefined,
+          ttl: parseIntOption(options.ttl, 'TTL', { min: 1 }),
+          mxPref:
+            options.mxPref !== undefined
+              ? parseIntOption(options.mxPref, 'MX priority', { min: 0 })
+              : undefined,
         };
       } else if (isTTY()) {
         // Interactive mode

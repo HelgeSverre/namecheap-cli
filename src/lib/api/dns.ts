@@ -1,5 +1,5 @@
 import { NamecheapClient } from './client.js';
-import { parseDnsEmailType, parseDnsHosts, parseNameservers } from './parser.js';
+import { parseDnsEmailType, parseDnsHosts, parseNameservers, parseXmlBoolean } from './parser.js';
 import { DNS_EMAIL_TYPES } from './types.js';
 import type {
   DnsEmailType,
@@ -114,7 +114,15 @@ export async function setDnsHosts(
   });
 
   const response = await client.post('namecheap.domains.dns.setHosts', params);
-  NamecheapClient.handleResponse(response);
+  const data = NamecheapClient.handleResponse(response) as {
+    DomainDNSSetHostsResult?: {
+      '@_IsSuccess'?: boolean | string | number;
+    };
+  };
+  const isSuccess = data.DomainDNSSetHostsResult?.['@_IsSuccess'];
+  if (isSuccess !== undefined && !parseXmlBoolean(isSuccess)) {
+    throw new Error(`Failed to update DNS records for ${domain}`);
+  }
   return true;
 }
 
@@ -153,8 +161,10 @@ export async function updateDnsRecord(
   const { records: existingRecords, emailType } = await getDnsHostList(client, domain);
 
   // Find and update the target record
+  let found = false;
   const allRecords: DnsRecordInput[] = existingRecords.map((r) => {
     if (r.hostId === hostId) {
+      found = true;
       return {
         name: updates.name ?? r.name,
         type: updates.type ?? r.type,
@@ -171,6 +181,10 @@ export async function updateDnsRecord(
       ttl: r.ttl,
     };
   });
+
+  if (!found) {
+    throw new Error(`Record with ID ${hostId} not found`);
+  }
 
   return setDnsHosts(client, domain, allRecords, emailType);
 }
@@ -268,7 +282,8 @@ export interface EmailForward {
 
 interface RawEmailForward {
   '@_mailbox': string;
-  '@_ForwardTo': string;
+  '@_ForwardTo'?: string;
+  '#text'?: string;
 }
 
 export async function getEmailForwarding(
@@ -291,7 +306,7 @@ export async function getEmailForwarding(
   const forwardList = Array.isArray(forwards) ? forwards : [forwards];
   return forwardList.map((f) => ({
     mailbox: f['@_mailbox'],
-    forwardTo: f['@_ForwardTo'],
+    forwardTo: f['#text'] ?? f['@_ForwardTo'] ?? '',
   }));
 }
 

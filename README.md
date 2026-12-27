@@ -159,10 +159,26 @@ namecheap config path              # Show config file path
 
 **Config Options:**
 
-- `sandbox` - Use sandbox API (true/false)
-- `output` - Default output format (table/json)
+- `sandbox` - Use sandbox API (`true`/`false`)
+- `defaultOutput` - Default output format (`table`/`json`)
 
-Config is stored in `~/.config/namecheap-cli/config.json`. Set `NAMECHEAP_CLI_CONFIG_DIR` to use a different directory.
+Config is stored in `~/.config/namecheap-cli/config.json` (directory mode `0700`, file mode `0600`). Set `NAMECHEAP_CLI_CONFIG_DIR` to use a different directory.
+
+### Environment Variables (CI / Secret Managers)
+
+For non-interactive environments (CI, containers, or secret managers like 1Password), you can supply credentials via environment variables instead of storing them on disk:
+
+```bash
+export NAMECHEAP_API_USER="your-api-user"
+export NAMECHEAP_API_KEY="your-api-key"
+export NAMECHEAP_USERNAME="your-username"
+export NAMECHEAP_CLIENT_IP="your-whitelisted-ip"
+
+# Optional: override sandbox mode without editing config.json
+export NAMECHEAP_SANDBOX="true"
+```
+
+All four credential variables must be set for the override to take effect (partial sets fall back to `config.json` with no mixing).
 
 ## Sandbox Mode
 
@@ -236,7 +252,7 @@ namecheap domains list
 namecheap domains list --json
 
 # Set default format
-namecheap config set output json
+namecheap config set defaultOutput json
 ```
 
 ## Troubleshooting

@@ -3,12 +3,12 @@ import { getClient } from '../../lib/api/client.js';
 import { listDomains } from '../../lib/api/domains.js';
 import {
   formatExpiry,
-  getOutputFormat,
+  isJsonOutput,
   output,
   type OutputOptions,
   statusBadge,
 } from '../../lib/output.js';
-import { handleError } from '../../utils/errors.js';
+import { handleError, parseIntOption } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
 export const listCommand = new Command('list')
@@ -18,19 +18,24 @@ export const listCommand = new Command('list')
   .option('--page-size <number>', 'Results per page', '20')
   .action(async (options: OutputOptions & { page: string; pageSize: string }) => {
     try {
+      const page = parseIntOption(options.page, 'Page', { min: 1 });
+      const pageSize = parseIntOption(options.pageSize, 'Page size', { min: 1, max: 100 });
+      const jsonOutput = isJsonOutput(options);
+
       const client = getClient();
 
       const result = await withSpinner('Fetching domains...', async () => {
-        return listDomains(client, {
-          page: parseInt(options.page, 10),
-          pageSize: parseInt(options.pageSize, 10),
-        });
+        return listDomains(client, { page, pageSize });
       });
 
-      const { domains } = result;
+      const { domains, total } = result;
 
       if (domains.length === 0) {
-        console.log('No domains found in your account.');
+        if (jsonOutput) {
+          output([], { ...options, json: true });
+        } else {
+          console.log('No domains found in your account.');
+        }
         return;
       }
 
@@ -56,9 +61,8 @@ export const listCommand = new Command('list')
         },
       });
 
-      const format = getOutputFormat(options);
-      if (format !== 'json') {
-        console.log(`\nTotal: ${domains.length} domain(s)`);
+      if (!jsonOutput) {
+        console.log(`\nTotal: ${total} domain(s)`);
       }
     } catch (error) {
       handleError(error);

@@ -499,7 +499,7 @@ describe('changePassword', () => {
     expect(result.userId).toBe('12345');
   });
 
-  test('sends correct params for old password flow', async () => {
+  test('sends correct params in POST body for old password flow', async () => {
     const fetchMock = mockFetch(changePasswordSuccessXml);
 
     const client = new NamecheapClient(mockCredentials, true);
@@ -508,13 +508,18 @@ describe('changePassword', () => {
       newPassword: 'newPass456',
     });
 
-    const calls = fetchMock.mock.calls as unknown as [string][];
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     const callUrl = calls[0]?.[0] ?? '';
-    expect(callUrl).toContain('OldPassword=oldPass123');
-    expect(callUrl).toContain('NewPassword=newPass456');
+    const init = calls[0]?.[1];
+    const body = (init?.body as string | undefined) ?? '';
+    expect(init?.method).toBe('POST');
+    expect(callUrl).not.toContain('oldPass123');
+    expect(callUrl).not.toContain('newPass456');
+    expect(body).toContain('OldPassword=oldPass123');
+    expect(body).toContain('NewPassword=newPass456');
   });
 
-  test('sends correct params for reset code flow', async () => {
+  test('sends correct params in POST body for reset code flow', async () => {
     const fetchMock = mockFetch(changePasswordSuccessXml);
 
     const client = new NamecheapClient(mockCredentials, true);
@@ -523,11 +528,15 @@ describe('changePassword', () => {
       newPassword: 'newPass456',
     });
 
-    const calls = fetchMock.mock.calls as unknown as [string][];
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     const callUrl = calls[0]?.[0] ?? '';
-    expect(callUrl).toContain('ResetCode=RESET123');
-    expect(callUrl).toContain('NewPassword=newPass456');
-    expect(callUrl).not.toContain('OldPassword');
+    const init = calls[0]?.[1];
+    const body = (init?.body as string | undefined) ?? '';
+    expect(init?.method).toBe('POST');
+    expect(callUrl).not.toContain('RESET123');
+    expect(body).toContain('ResetCode=RESET123');
+    expect(body).toContain('NewPassword=newPass456');
+    expect(body).not.toContain('OldPassword');
   });
 });
 
@@ -631,6 +640,26 @@ describe('createAddFundsRequest', () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
+  });
+
+  test('parses uppercase TokenID attribute from real wire format', async () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+<ApiResponse Status="OK">
+  <Errors /><Warnings />
+  <CommandResponse>
+    <Createaddfundsrequestresult TokenID="WIRE-TOKEN-99" RedirectURL="https://pay.namecheap.com/1" ReturnURL="https://pay.namecheap.com/1" />
+  </CommandResponse>
+</ApiResponse>`;
+    mockFetch(xml);
+
+    const client = new NamecheapClient(mockCredentials, true);
+    const result = await createAddFundsRequest(client, {
+      username: 'testuser',
+      amount: 25,
+      returnUrl: 'https://example.com/done',
+    });
+
+    expect(result.tokenId).toBe('WIRE-TOKEN-99');
   });
 
   test('returns tokenId, redirectUrl, and returnUrl', async () => {
@@ -754,20 +783,24 @@ describe('createUser', () => {
       phone: '+1.5559998888',
     });
 
-    const calls = fetchMock.mock.calls as unknown as [string][];
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     const callUrl = calls[0]?.[0] ?? '';
-    expect(callUrl).toContain('NewUserName=newuser');
-    expect(callUrl).toContain('NewUserPassword=password123');
-    expect(callUrl).toContain('EmailAddress=new');
-    expect(callUrl).toContain('AcceptTerms=1');
-    expect(callUrl).toContain('FirstName=Jane');
-    expect(callUrl).toContain('LastName=Doe');
-    expect(callUrl).toContain('Address1=456');
-    expect(callUrl).toContain('City=Los');
-    expect(callUrl).toContain('StateProvince=CA');
-    expect(callUrl).toContain('Zip=90001');
-    expect(callUrl).toContain('Country=US');
-    expect(callUrl).toContain('Phone=');
+    const init = calls[0]?.[1];
+    const body = (init?.body as string | undefined) ?? '';
+    expect(init?.method).toBe('POST');
+    expect(callUrl).not.toContain('password123');
+    expect(body).toContain('NewUserName=newuser');
+    expect(body).toContain('NewUserPassword=password123');
+    expect(body).toContain('EmailAddress=new');
+    expect(body).toContain('AcceptTerms=1');
+    expect(body).toContain('FirstName=Jane');
+    expect(body).toContain('LastName=Doe');
+    expect(body).toContain('Address1=456');
+    expect(body).toContain('City=Los');
+    expect(body).toContain('StateProvince=CA');
+    expect(body).toContain('Zip=90001');
+    expect(body).toContain('Country=US');
+    expect(body).toContain('Phone=');
   });
 
   test('sends optional fields when provided', async () => {
@@ -796,15 +829,17 @@ describe('createUser', () => {
       fax: '+1.5557776666',
     });
 
-    const calls = fetchMock.mock.calls as unknown as [string][];
-    const callUrl = calls[0]?.[0] ?? '';
-    expect(callUrl).toContain('IgnoreDuplicateEmailAddress=yes');
-    expect(callUrl).toContain('AcceptNews=0');
-    expect(callUrl).toContain('JobTitle=Manager');
-    expect(callUrl).toContain('Organization=Corp');
-    expect(callUrl).toContain('Address2=Floor');
-    expect(callUrl).toContain('PhoneExt=456');
-    expect(callUrl).toContain('Fax=');
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    const init = calls[0]?.[1];
+    const body = (init?.body as string | undefined) ?? '';
+    expect(init?.method).toBe('POST');
+    expect(body).toContain('IgnoreDuplicateEmailAddress=yes');
+    expect(body).toContain('AcceptNews=0');
+    expect(body).toContain('JobTitle=Manager');
+    expect(body).toContain('Organization=Corp');
+    expect(body).toContain('Address2=Floor');
+    expect(body).toContain('PhoneExt=456');
+    expect(body).toContain('Fax=');
   });
 });
 
@@ -839,16 +874,20 @@ describe('loginUser', () => {
     expect(result.loginSuccess).toBe(false);
   });
 
-  test('sends correct params', async () => {
+  test('sends correct params in POST body', async () => {
     const fetchMock = mockFetch(loginUserSuccessXml);
 
     const client = new NamecheapClient(mockCredentials, true);
     await loginUser(client, 'johndoe', 'password123');
 
-    const calls = fetchMock.mock.calls as unknown as [string][];
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     const callUrl = calls[0]?.[0] ?? '';
-    expect(callUrl).toContain('UserName=johndoe');
-    expect(callUrl).toContain('Password=password123');
+    const init = calls[0]?.[1];
+    const body = (init?.body as string | undefined) ?? '';
+    expect(init?.method).toBe('POST');
+    expect(callUrl).not.toContain('password123');
+    expect(body).toContain('UserName=johndoe');
+    expect(body).toContain('Password=password123');
   });
 });
 

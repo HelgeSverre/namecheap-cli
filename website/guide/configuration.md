@@ -83,3 +83,22 @@ To switch back to production:
 ```bash
 namecheap config set sandbox false
 ```
+
+## Environment Variables
+
+For CI pipelines, containers, or secret managers (such as 1Password), you can inject credentials via environment variables without writing secrets to disk:
+
+| Variable | Description |
+|---|---|
+| `NAMECHEAP_API_USER` | Namecheap API username |
+| `NAMECHEAP_API_KEY` | Namecheap API key |
+| `NAMECHEAP_USERNAME` | Namecheap account username |
+| `NAMECHEAP_CLIENT_IP` | Whitelisted client IP address |
+| `NAMECHEAP_SANDBOX` | Optional (`true`/`false` or `1`/`0`) to override sandbox mode |
+| `NAMECHEAP_CLI_CONFIG_DIR` | Optional directory override for `config.json` |
+
+All four credential variables must be set together — partial sets are ignored and fall back to `config.json`.
+
+::: info
+When storing credentials locally via `namecheap auth login`, `~/.config/namecheap-cli` is created with `0700` permissions and `config.json` is written with `0600` permissions (owner read/write only).
+:::

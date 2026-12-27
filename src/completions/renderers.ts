@@ -42,7 +42,9 @@ complete -F _namecheap_completions namecheap
 
 export function renderZsh(node: CmdNode): string {
   const formatCommands = (cmds: CmdNode[]): string =>
-    cmds.map((c) => `        '${c.name}:${(c.description || '').replace(/'/g, "''")}'`).join('\n');
+    cmds
+      .map((c) => `        '${c.name}:${(c.description || '').replace(/'/g, "'\\''")}'`)
+      .join('\n');
 
   const topLevelCommands = formatCommands(node.subcommands);
 
@@ -50,7 +52,8 @@ export function renderZsh(node: CmdNode): string {
     .filter((cmd) => cmd.subcommands.length > 0)
     .map((cmd) => {
       const subs = formatCommands(cmd.subcommands);
-      return `    ${cmd.name}_commands=(
+      return `    local -a ${cmd.name}_commands
+    ${cmd.name}_commands=(
 ${subs}
     )`;
     })

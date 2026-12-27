@@ -40,10 +40,10 @@ API responses are XML, parsed by `src/lib/api/parser.ts` using fast-xml-parser. 
 
 ### Configuration
 
-Uses the `conf` library (`src/lib/config.ts`) with schema validation. Config stored at OS-appropriate location (accessible via `namecheap config path`). Key functions:
+Uses a plain JSON file (`src/lib/config.ts`) stored at `~/.config/namecheap-cli/config.json` (overridable via `NAMECHEAP_CLI_CONFIG_DIR`), created with `0o700` directory and `0o600` file permissions. Credentials can also be supplied via environment variables (`NAMECHEAP_API_USER`, `NAMECHEAP_API_KEY`, `NAMECHEAP_USERNAME`, `NAMECHEAP_CLIENT_IP`) and sandbox mode via `NAMECHEAP_SANDBOX` (see `docs/adr/0001-credential-hardening.md`). Key functions:
 
-- `getCredentials()` / `setCredentials()` - API auth
-- `isSandboxMode()` - switches between production/sandbox endpoints
+- `getCredentials()` / `setCredentials()` / `getCredentialSource()` - API auth (env vars take precedence over file)
+- `isSandboxMode()` - switches between production/sandbox endpoints (env var or config)
 - `getDefaultOutput()` - table or json format
 
 ### Output Pattern

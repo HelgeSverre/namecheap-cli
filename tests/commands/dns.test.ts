@@ -139,11 +139,20 @@ describe('dns list command', () => {
     program.addCommand(listCommand);
     await program.parseAsync(['node', 'test', 'list', 'example.com', '--json']);
 
-    const jsonOutput = logs.find((l) => l.includes('hostId'));
-    expect(jsonOutput).toBeDefined();
-    const parsed = JSON.parse(jsonOutput!);
+    // Entire stdout must be valid JSON (no trailing "Total:" line)
+    const parsed = JSON.parse(logs.join('\n'));
     expect(Array.isArray(parsed)).toBe(true);
     expect(parsed[0].type).toBe('A');
+  });
+
+  test('outputs empty JSON array with --json when no records found', async () => {
+    trackSpy(spyOn(dnsApi, 'getDnsHosts').mockResolvedValue([]));
+
+    const program = new Command();
+    program.addCommand(listCommand);
+    await program.parseAsync(['node', 'test', 'list', 'example.com', '--json']);
+
+    expect(JSON.parse(logs.join('\n'))).toEqual([]);
   });
 
   test('validates domain argument', async () => {
@@ -324,7 +333,7 @@ describe('dns add command', () => {
   });
 
   test('requires all options in non-TTY mode', async () => {
-    spyOn(spinner, 'isTTY').mockReturnValue(false);
+    trackSpy(spyOn(spinner, 'isTTY').mockReturnValue(false));
 
     const program = new Command();
     program.addCommand(addCommand);
@@ -605,6 +614,25 @@ describe('dns set command', () => {
 
     try {
       await program.parseAsync(['node', 'test', 'set', 'example.com', '123', '--value', '5.6.7.8']);
+    } catch (_e) {
+      // Expected
+    }
+
+    expect(exitCode).toBe(1);
+  });
+
+  test('rejects invalid non-numeric --ttl', async () => {
+    trackSpy(
+      spyOn(dnsApi, 'getDnsHosts').mockResolvedValue([
+        { hostId: '123', type: 'A', name: '@', address: '1.2.3.4', ttl: 1800, isActive: true },
+      ]),
+    );
+
+    const program = new Command();
+    program.addCommand(setCommand);
+
+    try {
+      await program.parseAsync(['node', 'test', 'set', 'example.com', '123', '--ttl', 'abc']);
     } catch (_e) {
       // Expected
     }

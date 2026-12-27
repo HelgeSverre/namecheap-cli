@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { getDnsHosts } from '../../lib/api/dns.js';
-import { formatTtl, output, type OutputOptions } from '../../lib/output.js';
+import { formatTtl, isJsonOutput, output, type OutputOptions } from '../../lib/output.js';
 import { handleError, validateDomain } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -14,13 +14,18 @@ export const listCommand = new Command('list')
       validateDomain(domain);
 
       const client = getClient();
+      const jsonOutput = isJsonOutput(options);
 
       const records = await withSpinner(`Fetching DNS records for ${domain}...`, async () => {
         return getDnsHosts(client, domain);
       });
 
       if (records.length === 0) {
-        console.log(`No DNS records found for ${domain}`);
+        if (jsonOutput) {
+          output([], { ...options, json: true });
+        } else {
+          console.log(`No DNS records found for ${domain}`);
+        }
         return;
       }
 
@@ -46,7 +51,9 @@ export const listCommand = new Command('list')
         },
       });
 
-      console.log(`\nTotal: ${records.length} record(s)`);
+      if (!jsonOutput) {
+        console.log(`\nTotal: ${records.length} record(s)`);
+      }
     } catch (error) {
       handleError(error);
     }

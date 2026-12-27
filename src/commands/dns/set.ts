@@ -2,7 +2,12 @@ import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { getDnsHosts, updateDnsRecord } from '../../lib/api/dns.js';
 import { success } from '../../lib/output.js';
-import { handleError, validateDomain, ValidationError } from '../../utils/errors.js';
+import {
+  handleError,
+  parseIntOption,
+  validateDomain,
+  ValidationError,
+} from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
 export const setCommand = new Command('set')
@@ -52,8 +57,10 @@ export const setCommand = new Command('set')
 
       if (options.name) updates.name = options.name;
       if (options.value) updates.address = options.value;
-      if (options.ttl) updates.ttl = parseInt(options.ttl, 10);
-      if (options.mxPref) updates.mxPref = parseInt(options.mxPref, 10);
+      if (options.ttl !== undefined) updates.ttl = parseIntOption(options.ttl, 'TTL', { min: 1 });
+      if (options.mxPref !== undefined) {
+        updates.mxPref = parseIntOption(options.mxPref, 'MX priority', { min: 0 });
+      }
 
       await withSpinner(`Updating record ${recordId}...`, async () => {
         return updateDnsRecord(client, domain, recordId, updates);

@@ -1,7 +1,13 @@
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { updateUser, type UserUpdateInput } from '../../lib/api/users.js';
-import { output, success, type OutputOptions } from '../../lib/output.js';
+import {
+  error as outputError,
+  isJsonOutput,
+  output,
+  success,
+  type OutputOptions,
+} from '../../lib/output.js';
 import { handleError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -64,10 +70,16 @@ export const updateCommand = new Command('update')
         return updateUser(client, input);
       });
 
-      if (options.json) {
-        output(result, options);
-      } else {
+      if (!result.success) {
+        process.exitCode = 1;
+      }
+
+      if (isJsonOutput(options)) {
+        output(result, { ...options, json: true });
+      } else if (result.success) {
         success(`User updated successfully (ID: ${result.userId})`);
+      } else {
+        outputError('Failed to update user information');
       }
     } catch (error) {
       handleError(error);

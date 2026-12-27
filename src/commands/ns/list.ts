@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { getNameservers } from '../../lib/api/dns.js';
-import { outputJson, type OutputOptions } from '../../lib/output.js';
+import { isJsonOutput, outputJson, type OutputOptions } from '../../lib/output.js';
 import { handleError, validateDomain } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -20,7 +20,7 @@ export const listCommand = new Command('list')
         return getNameservers(client, domain);
       });
 
-      if (options.json) {
+      if (isJsonOutput(options)) {
         outputJson(nsInfo);
         return;
       }

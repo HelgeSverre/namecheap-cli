@@ -3,7 +3,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { enableWhoisGuard, findWhoisGuardByDomain } from '../../lib/api/whoisguard.js';
-import { output, type OutputOptions, success } from '../../lib/output.js';
+import { isJsonOutput, output, type OutputOptions, success } from '../../lib/output.js';
 import { handleError, validateDomain, ValidationError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -30,8 +30,17 @@ export const enableCommand = new Command('enable')
         );
       }
 
+      const jsonOutput = isJsonOutput(options);
+
       if (whoisguard.enabled) {
-        console.log(chalk.yellow('WhoisGuard is already enabled for'), domain);
+        if (jsonOutput) {
+          output(
+            { enabled: true, alreadyEnabled: true, domain, whoisguardId: whoisguard.id },
+            { ...options, json: true },
+          );
+        } else {
+          console.log(chalk.yellow('WhoisGuard is already enabled for'), domain);
+        }
         return;
       }
 
@@ -51,8 +60,8 @@ export const enableCommand = new Command('enable')
         return enableWhoisGuard(client, whoisguard.id, email);
       });
 
-      if (options.json) {
-        output({ enabled: true, domain, whoisguardId: whoisguard.id }, options);
+      if (jsonOutput) {
+        output({ enabled: true, domain, whoisguardId: whoisguard.id }, { ...options, json: true });
       } else {
         success(`WhoisGuard enabled for ${domain}`);
       }

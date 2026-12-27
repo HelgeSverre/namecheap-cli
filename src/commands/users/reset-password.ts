@@ -4,7 +4,13 @@ import {
   resetPassword,
   type ResetPasswordOptions as ApiResetPasswordOptions,
 } from '../../lib/api/users.js';
-import { output, success, type OutputOptions } from '../../lib/output.js';
+import {
+  error as outputError,
+  isJsonOutput,
+  output,
+  success,
+  type OutputOptions,
+} from '../../lib/output.js';
 import { handleError, ValidationError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -55,10 +61,16 @@ export const resetPasswordCommand = new Command('reset-password')
         });
       });
 
-      if (options.json) {
-        output(result, options);
-      } else {
+      if (!result.success) {
+        process.exitCode = 1;
+      }
+
+      if (isJsonOutput(options)) {
+        output(result, { ...options, json: true });
+      } else if (result.success) {
         success('Password reset email sent successfully');
+      } else {
+        outputError('Failed to send password reset email');
       }
     } catch (error) {
       handleError(error);

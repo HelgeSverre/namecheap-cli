@@ -3,7 +3,13 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { deleteAddress } from '../../lib/api/address.js';
-import { output, type OutputOptions, success } from '../../lib/output.js';
+import {
+  error as outputError,
+  isJsonOutput,
+  output,
+  type OutputOptions,
+  success,
+} from '../../lib/output.js';
 import { handleError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -33,10 +39,16 @@ export const deleteCommand = new Command('delete')
         return deleteAddress(client, id);
       });
 
-      if (options.json) {
-        output({ deleted: true, addressId: id, ...result }, options);
-      } else {
+      if (!result.success) {
+        process.exitCode = 1;
+      }
+
+      if (isJsonOutput(options)) {
+        output({ deleted: result.success, addressId: id, ...result }, { ...options, json: true });
+      } else if (result.success) {
         success(`Address ${id} deleted`);
+      } else {
+        outputError(`Failed to delete address ${id}`);
       }
     } catch (error) {
       handleError(error);

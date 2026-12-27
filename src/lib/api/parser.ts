@@ -10,7 +10,7 @@ const parser = new XMLParser({
 });
 
 interface RawApiResponse {
-  ApiResponse: {
+  ApiResponse?: {
     '@_Status': 'OK' | 'ERROR';
     Errors?: {
       Error?: RawError | RawError[];
@@ -27,13 +27,31 @@ interface RawApiResponse {
 }
 
 interface RawError {
-  '@_Number': string;
+  '@_Number': string | number;
   '#text': string;
 }
 
+/**
+ * Normalize XML boolean attributes across fast-xml-parser's lowercase parsing
+ * and Namecheap's occasional PascalCase ("True"/"False") or numeric ("1"/"0") values.
+ */
+export function parseXmlBoolean(value: unknown): boolean {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return value === 1;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    return normalized === 'true' || normalized === '1' || normalized === 'yes';
+  }
+  return false;
+}
+
 export function parseApiResponse<T>(xml: string): ApiResponse<T> {
-  const parsed = parser.parse(xml) as RawApiResponse;
-  const response = parsed.ApiResponse;
+  const parsed = parser.parse(xml) as RawApiResponse | undefined;
+  const response = parsed?.ApiResponse;
+
+  if (!response) {
+    throw new Error('Invalid XML response from Namecheap API');
+  }
 
   const success = response['@_Status'] === 'OK';
   const errors = parseErrors(response.Errors);

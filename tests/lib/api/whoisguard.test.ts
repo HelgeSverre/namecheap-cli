@@ -619,4 +619,81 @@ describe('findWhoisGuardByDomain', () => {
     const callUrl = calls[0]?.[0] ?? '';
     expect(callUrl).toContain('PageSize=100');
   });
+
+  test('parses sibling Paging element and paginates beyond page 1', async () => {
+    let call = 0;
+    const mockFn = mock(() => {
+      call++;
+      const xml =
+        call === 1
+          ? `<?xml version="1.0" encoding="utf-8"?>
+<ApiResponse Status="OK">
+  <Errors /><Warnings />
+  <CommandResponse Type="namecheap.whoisguard.getList">
+    <WhoisguardGetListResult Type="whoisguard">
+      <Whoisguard ID="1" DomainName="page1.com" Enabled="true" ExpDate="01/15/2026" Status="Active" />
+    </WhoisguardGetListResult>
+    <Paging>
+      <TotalItems>150</TotalItems>
+      <CurrentPage>1</CurrentPage>
+      <PageSize>100</PageSize>
+    </Paging>
+  </CommandResponse>
+</ApiResponse>`
+          : `<?xml version="1.0" encoding="utf-8"?>
+<ApiResponse Status="OK">
+  <Errors /><Warnings />
+  <CommandResponse Type="namecheap.whoisguard.getList">
+    <WhoisguardGetListResult Type="whoisguard">
+      <Whoisguard ID="2" DomainName="page2.com" Enabled="True" ExpDate="01/15/2026" Status="Active" />
+    </WhoisguardGetListResult>
+    <Paging>
+      <TotalItems>150</TotalItems>
+      <CurrentPage>2</CurrentPage>
+      <PageSize>100</PageSize>
+    </Paging>
+  </CommandResponse>
+</ApiResponse>`;
+      return Promise.resolve(new Response(xml, { status: 200 }));
+    });
+    global.fetch = mockFn as unknown as typeof fetch;
+
+    const client = new NamecheapClient(mockCredentials, true);
+    const result = await findWhoisGuardByDomain(client, 'page2.com');
+
+    expect(call).toBe(2);
+    expect(result?.id).toBe('2');
+    expect(result?.enabled).toBe(true);
+  });
+
+  test('parses Expires attribute and derives enabled from Status when Enabled attribute is omitted', async () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+<ApiResponse Status="OK">
+  <Errors /><Warnings />
+  <CommandResponse Type="namecheap.whoisguard.getlist">
+    <WhoisguardGetListResult Type="whoisguard">
+      <Whoisguard ID="55" DomainName="wire.com" Created="01/01/2025" Expires="01/01/2026" Status="enabled" />
+      <Whoisguard ID="56" DomainName="off.com" Created="01/01/2025" Expires="01/01/2026" Status="disabled" />
+    </WhoisguardGetListResult>
+    <Paging><TotalItems>2</TotalItems><CurrentPage>1</CurrentPage><PageSize>20</PageSize></Paging>
+  </CommandResponse>
+</ApiResponse>`;
+    mockFetch(xml);
+
+    const client = new NamecheapClient(mockCredentials, true);
+    const result = await getWhoisGuardList(client);
+
+    expect(result.items[0]).toMatchObject({
+      id: '55',
+      domainName: 'wire.com',
+      enabled: true,
+      expireDate: '01/01/2026',
+    });
+    expect(result.items[1]).toMatchObject({
+      id: '56',
+      domainName: 'off.com',
+      enabled: false,
+      expireDate: '01/01/2026',
+    });
+  });
 });

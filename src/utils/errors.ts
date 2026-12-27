@@ -323,3 +323,51 @@ export function validateIpAddress(ip: string): void {
     );
   }
 }
+
+export function parseIntOption(
+  value: string,
+  label: string,
+  options?: { min?: number; max?: number; suggestion?: string },
+): number {
+  const trimmed = value.trim();
+  if (!/^-?\d+$/.test(trimmed)) {
+    throw new ValidationError(
+      `Invalid ${label}: "${value}" must be a whole number`,
+      options?.suggestion,
+    );
+  }
+
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed)) {
+    throw new ValidationError(`Invalid ${label}: "${value}" is out of range`, options?.suggestion);
+  }
+
+  if (options?.min !== undefined && options?.max !== undefined) {
+    if (parsed < options.min || parsed > options.max) {
+      throw new ValidationError(
+        `${label} must be between ${options.min} and ${options.max}`,
+        options.suggestion,
+      );
+    }
+  } else if (options?.min !== undefined && parsed < options.min) {
+    throw new ValidationError(`${label} must be at least ${options.min}`, options.suggestion);
+  } else if (options?.max !== undefined && parsed > options.max) {
+    throw new ValidationError(`${label} must be at most ${options.max}`, options.suggestion);
+  }
+
+  return parsed;
+}
+
+export function parsePositiveNumber(value: string, label: string, suggestion?: string): number {
+  const trimmed = value.trim();
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) {
+    throw new ValidationError(`${label} must be a positive number`, suggestion);
+  }
+
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new ValidationError(`${label} must be a positive number`, suggestion);
+  }
+
+  return parsed;
+}

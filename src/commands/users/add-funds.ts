@@ -3,8 +3,8 @@ import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { createAddFundsRequest } from '../../lib/api/users.js';
 import { getCredentials } from '../../lib/config.js';
-import { output, type OutputOptions } from '../../lib/output.js';
-import { handleError, ValidationError } from '../../utils/errors.js';
+import { isJsonOutput, output, type OutputOptions } from '../../lib/output.js';
+import { handleError, parsePositiveNumber, ValidationError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
 interface AddFundsOptions extends OutputOptions {
@@ -21,13 +21,11 @@ export const addFundsCommand = new Command('add-funds')
   .option('--json', 'Output as JSON')
   .action(async (options: AddFundsOptions) => {
     try {
-      const amount = parseFloat(options.amount);
-      if (isNaN(amount) || amount <= 0) {
-        throw new ValidationError(
-          'Amount must be a positive number',
-          'Use --amount with a value like 50.00',
-        );
-      }
+      const amount = parsePositiveNumber(
+        options.amount,
+        'Amount',
+        'Use --amount with a value like 50.00',
+      );
 
       const credentials = getCredentials();
       const username = options.username || credentials?.userName;
@@ -49,8 +47,8 @@ export const addFundsCommand = new Command('add-funds')
         });
       });
 
-      if (options.json) {
-        output(result, options);
+      if (isJsonOutput(options)) {
+        output(result, { ...options, json: true });
       } else {
         console.log();
         console.log(`${chalk.dim('Token ID:')} ${result.tokenId}`);

@@ -1,5 +1,5 @@
 import { NamecheapClient } from './client.js';
-import { parseUserBalances, parseUserPricing } from './parser.js';
+import { parseUserBalances, parseUserPricing, parseXmlBoolean } from './parser.js';
 
 export interface UserBalances {
   currency: string;
@@ -94,18 +94,19 @@ export async function changePassword(
     params.ResetCode = options.resetCode;
   }
 
-  const response = await client.request('namecheap.users.changePassword', params);
+  const response = await client.post('namecheap.users.changePassword', params);
   const data = NamecheapClient.handleResponse(response) as {
     UserChangePasswordResult?: {
-      '@_Success': boolean;
-      '@_UserId': string;
+      '@_Success': boolean | string | number;
+      '@_UserID'?: string | number;
+      '@_UserId'?: string | number;
     };
   };
 
   const result = data.UserChangePasswordResult;
   return {
-    success: result?.['@_Success'] ?? false,
-    userId: String(result?.['@_UserId'] ?? ''),
+    success: parseXmlBoolean(result?.['@_Success']),
+    userId: String(result?.['@_UserID'] ?? result?.['@_UserId'] ?? ''),
   };
 }
 
@@ -156,14 +157,14 @@ export async function updateUser(
   const response = await client.request('namecheap.users.update', params);
   const data = NamecheapClient.handleResponse(response) as {
     UserUpdateResult?: {
-      '@_Success': boolean;
-      '@_UserId': string;
+      '@_Success': boolean | string | number;
+      '@_UserId': string | number;
     };
   };
 
   const result = data.UserUpdateResult;
   return {
-    success: result?.['@_Success'] ?? false,
+    success: parseXmlBoolean(result?.['@_Success']),
     userId: String(result?.['@_UserId'] ?? ''),
   };
 }
@@ -194,7 +195,8 @@ export async function createAddFundsRequest(
   const response = await client.request('namecheap.users.createaddfundsrequest', params);
   const data = NamecheapClient.handleResponse(response) as {
     Createaddfundsrequestresult?: {
-      '@_TokenId': string;
+      '@_TokenID'?: string;
+      '@_TokenId'?: string;
       '@_RedirectURL': string;
       '@_ReturnURL': string;
     };
@@ -202,7 +204,7 @@ export async function createAddFundsRequest(
 
   const result = data.Createaddfundsrequestresult;
   return {
-    tokenId: result?.['@_TokenId'] ?? '',
+    tokenId: result?.['@_TokenID'] ?? result?.['@_TokenId'] ?? '',
     redirectUrl: result?.['@_RedirectURL'] ?? '',
     returnUrl: result?.['@_ReturnURL'] ?? '',
   };
@@ -225,15 +227,16 @@ export async function getAddFundsStatus(
   });
   const data = NamecheapClient.handleResponse(response) as {
     GetAddFundsStatusResult?: {
-      '@_TransactionId': string;
-      '@_Amount': number;
+      '@_TransactionID'?: string | number;
+      '@_TransactionId'?: string | number;
+      '@_Amount': number | string;
       '@_Status': AddFundsStatus;
     };
   };
 
   const result = data.GetAddFundsStatusResult;
   return {
-    transactionId: String(result?.['@_TransactionId'] ?? ''),
+    transactionId: String(result?.['@_TransactionID'] ?? result?.['@_TransactionId'] ?? ''),
     amount: Number(result?.['@_Amount']) || 0,
     status: result?.['@_Status'] ?? 'CREATED',
   };
@@ -295,17 +298,17 @@ export async function createUser(
   if (input.phoneExt) params.PhoneExt = input.phoneExt;
   if (input.fax) params.Fax = input.fax;
 
-  const response = await client.request('namecheap.users.create', params);
+  const response = await client.post('namecheap.users.create', params);
   const data = NamecheapClient.handleResponse(response) as {
     UserCreateResult?: {
-      '@_Success': boolean;
-      '@_UserId': string;
+      '@_Success': boolean | string | number;
+      '@_UserId': string | number;
     };
   };
 
   const result = data.UserCreateResult;
   return {
-    success: result?.['@_Success'] ?? false,
+    success: parseXmlBoolean(result?.['@_Success']),
     userId: String(result?.['@_UserId'] ?? ''),
   };
 }
@@ -320,21 +323,22 @@ export async function loginUser(
   username: string,
   password: string,
 ): Promise<LoginResult> {
-  const response = await client.request('namecheap.users.login', {
+  const response = await client.post('namecheap.users.login', {
     UserName: username,
     Password: password,
   });
   const data = NamecheapClient.handleResponse(response) as {
     UserLoginResult?: {
-      '@_UserName': string;
-      '@_LoginSuccess': boolean;
+      '@_Username'?: string;
+      '@_UserName'?: string;
+      '@_LoginSuccess': boolean | string | number;
     };
   };
 
   const result = data.UserLoginResult;
   return {
-    username: result?.['@_UserName'] ?? '',
-    loginSuccess: result?.['@_LoginSuccess'] ?? false,
+    username: result?.['@_Username'] ?? result?.['@_UserName'] ?? '',
+    loginSuccess: parseXmlBoolean(result?.['@_LoginSuccess']),
   };
 }
 
@@ -366,13 +370,13 @@ export async function resetPassword(
   const response = await client.request('namecheap.users.resetPassword', params);
   const data = NamecheapClient.handleResponse(response) as {
     UserResetPasswordResult?: {
-      '@_Success': boolean;
+      '@_Success': boolean | string | number;
     };
   };
 
   const result = data.UserResetPasswordResult;
   return {
-    success: result?.['@_Success'] ?? false,
+    success: parseXmlBoolean(result?.['@_Success']),
   };
 }
 

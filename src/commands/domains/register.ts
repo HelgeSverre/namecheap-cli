@@ -1,7 +1,7 @@
-import { confirm, input } from '@inquirer/prompts';
+import { confirm } from '@inquirer/prompts';
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { readFileSync } from 'fs';
+import { readFileSync } from 'node:fs';
 import { getClient } from '../../lib/api/client.js';
 import {
   checkDomainAvailability,
@@ -9,8 +9,14 @@ import {
   registerDomain,
   type RegisterDomainOptions,
 } from '../../lib/api/domains.js';
-import { output, type OutputOptions, success } from '../../lib/output.js';
-import { handleError, validateDomain, ValidationError } from '../../utils/errors.js';
+import { isJsonOutput, output, type OutputOptions, success } from '../../lib/output.js';
+import {
+  handleError,
+  parseIntOption,
+  validateDomain,
+  ValidationError,
+} from '../../utils/errors.js';
+import { promptContactInfo } from '../../utils/prompts.js';
 import { withSpinner } from '../../utils/spinner.js';
 
 export const registerCommand = new Command('register')
@@ -40,10 +46,8 @@ export const registerCommand = new Command('register')
       try {
         validateDomain(domain);
 
-        const years = parseInt(options.years, 10);
-        if (isNaN(years) || years < 1 || years > 10) {
-          throw new ValidationError('Years must be between 1 and 10');
-        }
+        const years = parseIntOption(options.years, 'Years', { min: 1, max: 10 });
+        const jsonOutput = isJsonOutput(options);
 
         const client = getClient();
 
@@ -54,22 +58,40 @@ export const registerCommand = new Command('register')
 
         const domainInfo = availability[0];
         if (!domainInfo?.available) {
-          console.log(chalk.red(`Domain ${domain} is not available for registration.`));
-          if (domainInfo?.premium) {
-            console.log(chalk.dim('This is a premium domain.'));
+          if (jsonOutput) {
+            output(
+              {
+                domain,
+                available: false,
+                premium: domainInfo?.premium ?? false,
+                dryRun: Boolean(options.dryRun),
+              },
+              { ...options, json: true },
+            );
+          } else {
+            console.log(chalk.red(`Domain ${domain} is not available for registration.`));
+            if (domainInfo?.premium) {
+              console.log(chalk.dim('This is a premium domain.'));
+            }
           }
           process.exit(1);
         }
 
-        console.log(chalk.green(`Domain ${domain} is available!`));
+        if (!jsonOutput) {
+          console.log(chalk.green(`Domain ${domain} is available!`));
 
-        if (domainInfo.premium && domainInfo.premiumPrice) {
-          console.log(chalk.yellow(`Premium domain price: $${domainInfo.premiumPrice}`));
+          if (domainInfo.premium && domainInfo.premiumPrice) {
+            console.log(chalk.yellow(`Premium domain price: $${domainInfo.premiumPrice}`));
+          }
         }
 
         // Dry run - just show availability
         if (options.dryRun) {
-          console.log(chalk.dim('Dry run - domain not registered.'));
+          if (jsonOutput) {
+            output({ ...domainInfo, dryRun: true }, { ...options, json: true });
+          } else {
+            console.log(chalk.dim('Dry run - domain not registered.'));
+          }
           return;
         }
 
@@ -138,8 +160,8 @@ export const registerCommand = new Command('register')
           return registerDomain(client, domain, regOptions);
         });
 
-        if (options.json) {
-          output(result, options);
+        if (jsonOutput) {
+          output(result, { ...options, json: true });
         } else {
           success(`Domain ${domain} registered successfully!`);
           console.log();
@@ -153,33 +175,3 @@ export const registerCommand = new Command('register')
       }
     },
   );
-
-async function promptContactInfo(): Promise<ContactInfo> {
-  const firstName = await input({ message: 'First Name:' });
-  const lastName = await input({ message: 'Last Name:' });
-  const email = await input({ message: 'Email:' });
-  const phone = await input({
-    message: 'Phone (e.g., +1.5551234567):',
-  });
-  const address1 = await input({ message: 'Address Line 1:' });
-  const address2 = await input({ message: 'Address Line 2 (optional):', default: '' });
-  const city = await input({ message: 'City:' });
-  const stateProvince = await input({ message: 'State/Province:' });
-  const postalCode = await input({ message: 'Postal Code:' });
-  const country = await input({ message: 'Country Code (e.g., US, CA, UK):' });
-  const organizationName = await input({ message: 'Organization (optional):', default: '' });
-
-  return {
-    firstName,
-    lastName,
-    email,
-    phone,
-    address1,
-    address2: address2 || undefined,
-    city,
-    stateProvince,
-    postalCode,
-    country: country.toUpperCase(),
-    organizationName: organizationName || undefined,
-  };
-}

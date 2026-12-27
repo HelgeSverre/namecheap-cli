@@ -1,16 +1,29 @@
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { getAllConfig, getConfigPath, getConfigValue, setConfigValue } from '../../lib/config.js';
-import { outputJson, success } from '../../lib/output.js';
+import {
+  getAllConfig,
+  getConfigPath,
+  getConfigValue,
+  getCredentials,
+  getCredentialSource,
+  isSandboxMode,
+  setConfigValue,
+} from '../../lib/config.js';
+import { isJsonOutput, outputJson, success, type OutputOptions } from '../../lib/output.js';
 import { handleError } from '../../utils/errors.js';
 
 const getCommand = new Command('get')
   .description('Get a configuration value')
-  .argument('<key>', 'Configuration key (sandbox, defaultOutput)')
+  .argument(
+    '<key>',
+    'Configuration key (sandbox, defaultOutput, credentials.apiUser, credentials.userName, credentials.clientIp)',
+  )
   .action((key: string) => {
     try {
       const value = getConfigValue(key);
-      console.log(String(value));
+      if (value !== undefined) {
+        console.log(String(value));
+      }
     } catch (error) {
       handleError(error);
     }
@@ -32,20 +45,26 @@ const setCommand = new Command('set')
 const listCommand = new Command('list')
   .description('List all configuration values')
   .option('--json', 'Output as JSON')
-  .action((options) => {
+  .action((options: OutputOptions) => {
     try {
       const config = getAllConfig();
+      const source = getCredentialSource();
+      const activeCredentials = source === 'env' ? getCredentials() : config.credentials;
+      const effectiveSandbox =
+        process.env.NAMECHEAP_SANDBOX !== undefined ? isSandboxMode() : config.sandbox;
 
-      if (options.json) {
+      if (isJsonOutput(options)) {
         outputJson({
           ...config,
+          sandbox: effectiveSandbox,
           configPath: getConfigPath(),
+          ...(source === 'env' ? { credentialSource: 'env' } : {}),
           // Don't expose API key in JSON output
-          credentials: config.credentials
+          credentials: activeCredentials
             ? {
-                apiUser: config.credentials.apiUser,
-                userName: config.credentials.userName,
-                clientIp: config.credentials.clientIp,
+                apiUser: activeCredentials.apiUser,
+                userName: activeCredentials.userName,
+                clientIp: activeCredentials.clientIp,
                 apiKey: '***hidden***',
               }
             : undefined,
@@ -58,15 +77,19 @@ const listCommand = new Command('list')
       console.log();
       console.log(`  ${chalk.dim('Config file:')} ${getConfigPath()}`);
       console.log();
-      console.log(`  ${chalk.dim('sandbox:')}       ${config.sandbox}`);
+      console.log(
+        `  ${chalk.dim('sandbox:')}       ${effectiveSandbox}${
+          process.env.NAMECHEAP_SANDBOX !== undefined ? chalk.dim(' (from NAMECHEAP_SANDBOX)') : ''
+        }`,
+      );
       console.log(`  ${chalk.dim('defaultOutput:')} ${config.defaultOutput}`);
 
-      if (config.credentials) {
+      if (activeCredentials) {
         console.log();
-        console.log(chalk.dim('Credentials'));
-        console.log(`  ${chalk.dim('apiUser:')}  ${config.credentials.apiUser}`);
-        console.log(`  ${chalk.dim('userName:')} ${config.credentials.userName}`);
-        console.log(`  ${chalk.dim('clientIp:')} ${config.credentials.clientIp}`);
+        console.log(chalk.dim(source === 'env' ? 'Credentials (from environment)' : 'Credentials'));
+        console.log(`  ${chalk.dim('apiUser:')}  ${activeCredentials.apiUser}`);
+        console.log(`  ${chalk.dim('userName:')} ${activeCredentials.userName}`);
+        console.log(`  ${chalk.dim('clientIp:')} ${activeCredentials.clientIp}`);
         console.log(`  ${chalk.dim('apiKey:')}   ***hidden***`);
       }
 

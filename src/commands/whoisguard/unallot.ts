@@ -3,7 +3,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { unallotWhoisGuard } from '../../lib/api/whoisguard.js';
-import { output, type OutputOptions, success } from '../../lib/output.js';
+import { isJsonOutput, output, type OutputOptions, success } from '../../lib/output.js';
 import { handleError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -37,8 +37,8 @@ export const unallotCommand = new Command('unallot')
         return unallotWhoisGuard(client, whoisguardId);
       });
 
-      if (options.json) {
-        output({ unallotted: true, whoisguardId }, options);
+      if (isJsonOutput(options)) {
+        output({ unallotted: true, whoisguardId }, { ...options, json: true });
       } else {
         success(`WhoisGuard ${whoisguardId} removed from domain`);
       }

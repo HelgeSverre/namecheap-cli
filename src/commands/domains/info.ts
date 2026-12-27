@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { getDomainInfo } from '../../lib/api/domains.js';
-import { formatDate, outputJson, statusBadge } from '../../lib/output.js';
+import { formatDate, isJsonOutput, outputJson, statusBadge } from '../../lib/output.js';
 import type { OutputOptions } from '../../lib/output.js';
 import { handleError, validateDomain } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
@@ -21,7 +21,7 @@ export const infoCommand = new Command('info')
         return getDomainInfo(client, domain);
       });
 
-      if (options.json) {
+      if (isJsonOutput(options)) {
         outputJson(info);
         return;
       }

@@ -172,6 +172,34 @@ describe('domains list command', () => {
     expect(parsed[0].name).toBe('example.com');
   });
 
+  test('outputs empty JSON array with --json when no domains found', async () => {
+    trackSpy(
+      spyOn(domainsApi, 'listDomains').mockResolvedValue({
+        domains: [],
+        total: 0,
+      }),
+    );
+
+    const program = new Command();
+    program.addCommand(listCommand);
+    await program.parseAsync(['node', 'test', 'list', '--json']);
+
+    expect(JSON.parse(logs.join('\n'))).toEqual([]);
+  });
+
+  test('rejects invalid --page value', async () => {
+    const program = new Command();
+    program.addCommand(listCommand);
+
+    try {
+      await program.parseAsync(['node', 'test', 'list', '--page', 'abc']);
+    } catch (_e) {
+      // Expected
+    }
+
+    expect(exitCode).toBe(1);
+  });
+
   test('supports pagination options', async () => {
     const listDomainsSpy = trackSpy(
       spyOn(domainsApi, 'listDomains').mockResolvedValue({
@@ -605,6 +633,25 @@ describe('domains contacts command', () => {
     const jsonOutput = logs.find((l) => l.includes('firstName'));
     expect(jsonOutput).toBeDefined();
     const parsed = JSON.parse(jsonOutput!);
+    expect(parsed.firstName).toBe('John');
+  });
+
+  test('outputs auxbilling contact type as JSON', async () => {
+    trackSpy(spyOn(domainsApi, 'getContacts').mockResolvedValue(sampleContacts));
+
+    const program = new Command();
+    program.addCommand(contactsCommand);
+    await program.parseAsync([
+      'node',
+      'test',
+      'contacts',
+      'example.com',
+      '--type',
+      'auxbilling',
+      '--json',
+    ]);
+
+    const parsed = JSON.parse(logs.join('\n'));
     expect(parsed.firstName).toBe('John');
   });
 

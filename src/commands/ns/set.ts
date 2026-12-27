@@ -8,7 +8,7 @@ import { withSpinner } from '../../utils/spinner.js';
 export const setCommand = new Command('set')
   .description('Set custom nameservers for a domain')
   .argument('<domain>', 'Domain name')
-  .argument('<nameservers...>', 'Nameserver hostnames (2-4 required)')
+  .argument('<nameservers...>', 'Nameserver hostnames (2-5 required)')
   .action(async (domain: string, nameservers: string[]) => {
     try {
       validateDomain(domain);

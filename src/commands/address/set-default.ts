@@ -1,7 +1,13 @@
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { setDefaultAddress } from '../../lib/api/address.js';
-import { output, type OutputOptions, success } from '../../lib/output.js';
+import {
+  error as outputError,
+  isJsonOutput,
+  output,
+  type OutputOptions,
+  success,
+} from '../../lib/output.js';
 import { handleError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -17,10 +23,16 @@ export const setDefaultCommand = new Command('set-default')
         return setDefaultAddress(client, id);
       });
 
-      if (options.json) {
-        output(result, options);
-      } else {
+      if (!result.success) {
+        process.exitCode = 1;
+      }
+
+      if (isJsonOutput(options)) {
+        output(result, { ...options, json: true });
+      } else if (result.success) {
         success(`Address ${result.addressId} set as default`);
+      } else {
+        outputError(`Failed to set address ${id} as default`);
       }
     } catch (error) {
       handleError(error);

@@ -3,7 +3,13 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { addEmailForward, getEmailForwarding, removeEmailForward } from '../../lib/api/dns.js';
-import { output, type OutputOptions, outputTable, success } from '../../lib/output.js';
+import {
+  isJsonOutput,
+  output,
+  type OutputOptions,
+  outputTable,
+  success,
+} from '../../lib/output.js';
 import { handleError, validateDomain, ValidationError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -25,13 +31,19 @@ const listCommand = new Command('list')
         return getEmailForwarding(client, domain);
       });
 
+      const jsonOutput = isJsonOutput(options);
+
       if (forwards.length === 0) {
-        console.log(chalk.dim('No email forwarding rules configured.'));
+        if (jsonOutput) {
+          output([], { ...options, json: true });
+        } else {
+          console.log(chalk.dim('No email forwarding rules configured.'));
+        }
         return;
       }
 
-      if (options.json) {
-        output(forwards, options);
+      if (jsonOutput) {
+        output(forwards, { ...options, json: true });
       } else {
         outputTable(
           ['Mailbox', 'Forward To'],
@@ -97,8 +109,8 @@ const addCommand = new Command('add')
           return addEmailForward(client, domain, mailbox, forwardTo);
         });
 
-        if (options.json) {
-          output({ mailbox, forwardTo, domain }, options);
+        if (isJsonOutput(options)) {
+          output({ mailbox, forwardTo, domain }, { ...options, json: true });
         } else {
           success(`Email forward created: ${mailbox}@${domain} → ${forwardTo}`);
         }
@@ -141,8 +153,8 @@ const rmCommand = new Command('rm')
         return removeEmailForward(client, domain, mailbox);
       });
 
-      if (options.json) {
-        output({ removed: true, mailbox, domain }, options);
+      if (isJsonOutput(options)) {
+        output({ removed: true, mailbox, domain }, { ...options, json: true });
       } else {
         success(`Email forward removed: ${mailbox}@${domain}`);
       }

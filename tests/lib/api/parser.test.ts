@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
   parseApiResponse,
+  parseXmlBoolean,
   parseDomainList,
   parseDomainInfo,
   parseDomainCheck,
@@ -78,6 +79,26 @@ describe('parseApiResponse', () => {
     expect(response.errors.length).toBe(2);
     expect(response.errors[0]?.code).toBe('1011102');
     expect(response.errors[1]?.code).toBe('1011151');
+  });
+
+  test('throws descriptive error on non-API HTML/invalid XML', () => {
+    expect(() => parseApiResponse('<html><body>502 Bad Gateway</body></html>')).toThrow(
+      'Invalid XML response from Namecheap API',
+    );
+  });
+});
+
+describe('parseXmlBoolean', () => {
+  test('handles booleans, PascalCase strings, and numeric values', () => {
+    expect(parseXmlBoolean(true)).toBe(true);
+    expect(parseXmlBoolean(false)).toBe(false);
+    expect(parseXmlBoolean('true')).toBe(true);
+    expect(parseXmlBoolean('True')).toBe(true);
+    expect(parseXmlBoolean('False')).toBe(false);
+    expect(parseXmlBoolean('1')).toBe(true);
+    expect(parseXmlBoolean(1)).toBe(true);
+    expect(parseXmlBoolean('0')).toBe(false);
+    expect(parseXmlBoolean(undefined)).toBe(false);
   });
 });
 

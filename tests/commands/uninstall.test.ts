@@ -168,4 +168,18 @@ describe('uninstall command', () => {
 
     expect(logs.some((l) => l.includes('Nothing to remove'))).toBe(true);
   });
+
+  test('outputs consistent JSON schema when nothing to remove without --dry-run', async () => {
+    items = [];
+
+    await run('--force', '--json');
+
+    const parsed = JSON.parse(logs.join('\n'));
+    expect(parsed).toEqual({
+      dryRun: false,
+      removed: [],
+      failed: [],
+      packageUninstallCommand: 'npm uninstall -g @helgesverre/namecheap-cli',
+    });
+  });
 });

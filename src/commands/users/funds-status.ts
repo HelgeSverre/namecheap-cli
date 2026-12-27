@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { getAddFundsStatus } from '../../lib/api/users.js';
-import { output, statusBadge, type OutputOptions } from '../../lib/output.js';
+import { isJsonOutput, output, statusBadge, type OutputOptions } from '../../lib/output.js';
 import { handleError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -18,8 +18,8 @@ export const fundsStatusCommand = new Command('funds-status')
         return getAddFundsStatus(client, token);
       });
 
-      if (options.json) {
-        output(result, options);
+      if (isJsonOutput(options)) {
+        output(result, { ...options, json: true });
       } else {
         console.log();
         console.log(`${chalk.dim('Transaction ID:')} ${result.transactionId || chalk.dim('N/A')}`);

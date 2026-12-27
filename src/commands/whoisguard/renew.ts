@@ -3,8 +3,8 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { renewWhoisGuard } from '../../lib/api/whoisguard.js';
-import { output, type OutputOptions, success } from '../../lib/output.js';
-import { handleError, ValidationError } from '../../utils/errors.js';
+import { isJsonOutput, output, type OutputOptions, success } from '../../lib/output.js';
+import { handleError, parseIntOption } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
 export const renewCommand = new Command('renew')
@@ -24,16 +24,16 @@ export const renewCommand = new Command('renew')
       },
     ) => {
       try {
-        const years = parseInt(options.years, 10);
-        if (isNaN(years) || years < 1 || years > 10) {
-          throw new ValidationError('Years must be between 1 and 10');
-        }
+        const years = parseIntOption(options.years, 'Years', { min: 1, max: 10 });
+        const jsonOutput = isJsonOutput(options);
 
         const client = getClient();
 
-        console.log(chalk.cyan('WhoisGuard ID:'), whoisguardId);
-        console.log(chalk.cyan('Renewal period:'), `${years} year${years > 1 ? 's' : ''}`);
-        console.log();
+        if (!jsonOutput) {
+          console.log(chalk.cyan('WhoisGuard ID:'), whoisguardId);
+          console.log(chalk.cyan('Renewal period:'), `${years} year${years > 1 ? 's' : ''}`);
+          console.log();
+        }
 
         // Confirm renewal
         if (!options.yes) {
@@ -52,8 +52,8 @@ export const renewCommand = new Command('renew')
           return renewWhoisGuard(client, whoisguardId, years, options.promoCode);
         });
 
-        if (options.json) {
-          output(result, options);
+        if (jsonOutput) {
+          output(result, { ...options, json: true });
         } else {
           success(`WhoisGuard ${whoisguardId} renewed successfully!`);
           console.log();

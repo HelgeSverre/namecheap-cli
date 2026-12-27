@@ -1,7 +1,13 @@
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { createUser, type CreateUserInput } from '../../lib/api/users.js';
-import { output, success, type OutputOptions } from '../../lib/output.js';
+import {
+  error as outputError,
+  isJsonOutput,
+  output,
+  success,
+  type OutputOptions,
+} from '../../lib/output.js';
 import { handleError, ValidationError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -86,10 +92,16 @@ export const createCommand = new Command('create')
         return createUser(client, input);
       });
 
-      if (options.json) {
-        output(result, options);
-      } else {
+      if (!result.success) {
+        process.exitCode = 1;
+      }
+
+      if (isJsonOutput(options)) {
+        output(result, { ...options, json: true });
+      } else if (result.success) {
         success(`User created successfully (ID: ${result.userId})`);
+      } else {
+        outputError('Failed to create user account');
       }
     } catch (error) {
       handleError(error);

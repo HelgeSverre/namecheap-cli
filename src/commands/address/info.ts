@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { getAddressInfo } from '../../lib/api/address.js';
-import { output, type OutputOptions } from '../../lib/output.js';
+import { isJsonOutput, output, type OutputOptions } from '../../lib/output.js';
 import { handleError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -18,8 +18,8 @@ export const infoCommand = new Command('info')
         return getAddressInfo(client, id);
       });
 
-      if (options.json) {
-        output(address, options);
+      if (isJsonOutput(options)) {
+        output(address, { ...options, json: true });
       } else {
         const rows: [string, string][] = [
           ['ID', address.id],

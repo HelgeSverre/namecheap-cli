@@ -128,8 +128,11 @@ export function installCompletion(
   }
 }
 
-export function uninstallCompletion(shell: Shell): InstallResult {
-  const targetPath = getCompletionPath(shell);
+export function uninstallCompletion(
+  shell: Shell,
+  options: { homebrew?: boolean } = {},
+): InstallResult {
+  const targetPath = getCompletionPath(shell, { homebrew: options.homebrew });
 
   try {
     if (!fs.existsSync(targetPath)) {

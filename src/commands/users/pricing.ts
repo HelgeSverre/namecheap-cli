@@ -2,8 +2,8 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { getPricing, type PricingOptions } from '../../lib/api/users.js';
-import { output, type OutputOptions, outputTable } from '../../lib/output.js';
-import { handleError, ValidationError } from '../../utils/errors.js';
+import { isJsonOutput, output, type OutputOptions, outputTable } from '../../lib/output.js';
+import { handleError, parseIntOption, ValidationError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
 const VALID_ACTIONS = ['register', 'renew', 'transfer', 'restore'] as const;
@@ -28,13 +28,12 @@ export const pricingCommand = new Command('pricing')
         }
 
         // Validate years
-        const years = parseInt(options.years, 10);
-        if (isNaN(years) || years < 1 || years > 10) {
-          throw new ValidationError(
-            'Years must be between 1 and 10',
-            'Use --years <n> with a value between 1 and 10',
-          );
-        }
+        const years = parseIntOption(options.years, 'Years', {
+          min: 1,
+          max: 10,
+          suggestion: 'Use --years <n> with a value between 1 and 10',
+        });
+        const jsonOutput = isJsonOutput(options);
 
         const client = getClient();
 
@@ -49,15 +48,19 @@ export const pricingCommand = new Command('pricing')
         });
 
         if (pricing.length === 0) {
-          console.log(chalk.yellow('No pricing information found for the specified criteria.'));
-          if (tld) {
-            console.log(chalk.dim(`Try a different TLD or check if "${tld}" is available.`));
+          if (jsonOutput) {
+            output([], { ...options, json: true });
+          } else {
+            console.log(chalk.yellow('No pricing information found for the specified criteria.'));
+            if (tld) {
+              console.log(chalk.dim(`Try a different TLD or check if "${tld}" is available.`));
+            }
           }
           return;
         }
 
-        if (options.json) {
-          output(pricing, options);
+        if (jsonOutput) {
+          output(pricing, { ...options, json: true });
         } else {
           outputTable(
             ['TLD', 'Action', 'Duration', 'Your Price', 'Regular Price'],

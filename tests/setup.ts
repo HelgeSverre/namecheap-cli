@@ -18,6 +18,13 @@ process.env.USERPROFILE = sandboxHome;
 process.env.XDG_CONFIG_HOME = join(sandboxHome, '.config');
 process.env.NAMECHEAP_CLI_CONFIG_DIR = join(sandboxHome, '.config', 'namecheap-cli');
 
+// Ensure ambient credential/sandbox env vars in the host shell never pollute tests
+delete process.env.NAMECHEAP_API_USER;
+delete process.env.NAMECHEAP_API_KEY;
+delete process.env.NAMECHEAP_USERNAME;
+delete process.env.NAMECHEAP_CLIENT_IP;
+delete process.env.NAMECHEAP_SANDBOX;
+
 const { getConfigPath } = await import('../src/lib/config.js');
 const { getCompletionPath } = await import('../src/completions/install.js');
 const { getUpdateCheckCachePath } = await import('../src/lib/uninstall.js');

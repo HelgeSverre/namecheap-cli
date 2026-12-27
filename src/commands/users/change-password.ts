@@ -1,7 +1,13 @@
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { changePassword } from '../../lib/api/users.js';
-import { output, success, type OutputOptions } from '../../lib/output.js';
+import {
+  error as outputError,
+  isJsonOutput,
+  output,
+  success,
+  type OutputOptions,
+} from '../../lib/output.js';
 import { handleError, ValidationError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -19,14 +25,16 @@ export const changePasswordCommand = new Command('change-password')
   .option('--json', 'Output as JSON')
   .action(async (options: ChangePasswordOptions) => {
     try {
-      if (!options.oldPassword && !options.resetCode) {
+      const { oldPassword, resetCode, newPassword } = options;
+
+      if (!oldPassword && !resetCode) {
         throw new ValidationError(
           'Either --old-password or --reset-code is required',
           'Use --old-password for standard password change, or --reset-code if you have a reset code',
         );
       }
 
-      if (options.oldPassword && options.resetCode) {
+      if (oldPassword && resetCode) {
         throw new ValidationError(
           'Cannot use both --old-password and --reset-code',
           'Use only one of these options',
@@ -36,23 +44,22 @@ export const changePasswordCommand = new Command('change-password')
       const client = getClient();
 
       const result = await withSpinner('Changing password...', async () => {
-        if (options.oldPassword) {
-          return changePassword(client, {
-            oldPassword: options.oldPassword,
-            newPassword: options.newPassword,
-          });
-        } else {
-          return changePassword(client, {
-            resetCode: options.resetCode!,
-            newPassword: options.newPassword,
-          });
+        if (oldPassword) {
+          return changePassword(client, { oldPassword, newPassword });
         }
+        return changePassword(client, { resetCode: resetCode ?? '', newPassword });
       });
 
-      if (options.json) {
-        output(result, options);
-      } else {
+      if (!result.success) {
+        process.exitCode = 1;
+      }
+
+      if (isJsonOutput(options)) {
+        output(result, { ...options, json: true });
+      } else if (result.success) {
         success(`Password changed successfully (User ID: ${result.userId})`);
+      } else {
+        outputError('Failed to change password');
       }
     } catch (error) {
       handleError(error);

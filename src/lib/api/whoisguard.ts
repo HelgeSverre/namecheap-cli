@@ -1,4 +1,5 @@
 import { NamecheapClient } from './client.js';
+import { parseXmlBoolean } from './parser.js';
 
 export interface WhoisGuardItem {
   id: string;
@@ -10,12 +11,19 @@ export interface WhoisGuardItem {
 }
 
 interface RawWhoisGuardItem {
-  '@_ID': string;
+  '@_ID': string | number;
   '@_DomainName': string;
-  '@_Enabled': boolean;
-  '@_ExpDate': string;
+  '@_Enabled'?: boolean | string | number;
+  '@_Expires'?: string;
+  '@_ExpDate'?: string;
   '@_Status': string;
   '@_EmailHash'?: string;
+}
+
+interface RawPaging {
+  TotalItems?: number;
+  CurrentPage?: number;
+  PageSize?: number;
 }
 
 export interface WhoisGuardListResult {
@@ -39,12 +47,9 @@ export async function getWhoisGuardList(
     WhoisguardGetListResult?: {
       '@_Type'?: string;
       Whoisguard?: RawWhoisGuardItem | RawWhoisGuardItem[];
-      Paging?: {
-        TotalItems?: number;
-        CurrentPage?: number;
-        PageSize?: number;
-      };
+      Paging?: RawPaging;
     };
+    Paging?: RawPaging;
   };
 
   const result = data.WhoisguardGetListResult;
@@ -57,21 +62,31 @@ export async function getWhoisGuardList(
 
   if (rawItems) {
     const itemList = Array.isArray(rawItems) ? rawItems : [rawItems];
-    items = itemList.map((item) => ({
-      id: String(item['@_ID']),
-      domainName: item['@_DomainName'] || '',
-      enabled: item['@_Enabled'],
-      expireDate: item['@_ExpDate'],
-      status: item['@_Status'],
-      emailHash: item['@_EmailHash'] || '',
-    }));
+    items = itemList.map((item) => {
+      const status = item['@_Status'] || '';
+      const enabled =
+        item['@_Enabled'] !== undefined
+          ? parseXmlBoolean(item['@_Enabled'])
+          : status.toLowerCase().includes('enabled');
+      return {
+        id: String(item['@_ID']),
+        domainName: item['@_DomainName'] || '',
+        enabled,
+        expireDate: item['@_Expires'] || item['@_ExpDate'] || '',
+        status,
+        emailHash: item['@_EmailHash'] || '',
+      };
+    });
   }
+
+  // Namecheap returns <Paging> as a sibling of <WhoisguardGetListResult>; fall back to nested Paging
+  const paging = data.Paging ?? result.Paging;
 
   return {
     items,
-    totalItems: result.Paging?.TotalItems || items.length,
-    currentPage: result.Paging?.CurrentPage || 1,
-    pageSize: result.Paging?.PageSize || 20,
+    totalItems: paging?.TotalItems ?? items.length,
+    currentPage: paging?.CurrentPage ?? 1,
+    pageSize: paging?.PageSize ?? 20,
   };
 }
 
@@ -154,12 +169,12 @@ export async function renewWhoisGuard(
   const response = await client.request('namecheap.whoisguard.renew', params);
   const data = NamecheapClient.handleResponse(response) as {
     WhoisguardRenewResult?: {
-      '@_WhoisguardId': string;
+      '@_WhoisguardId': string | number;
       '@_Years': number;
-      '@_Renew': boolean;
+      '@_Renew': boolean | string | number;
       '@_OrderId': number;
       '@_TransactionId': number;
-      '@_ChargedAmount': number;
+      '@_ChargedAmount': number | string;
     };
   };
 
@@ -169,23 +184,34 @@ export async function renewWhoisGuard(
   }
 
   return {
-    whoisguardId: result['@_WhoisguardId'],
+    whoisguardId: String(result['@_WhoisguardId']),
     years: result['@_Years'],
-    renewed: result['@_Renew'],
+    renewed: parseXmlBoolean(result['@_Renew']),
     chargedAmount: Number(result['@_ChargedAmount']) || 0,
     orderId: result['@_OrderId'],
     transactionId: result['@_TransactionId'],
   };
 }
 
-// Helper function to find WhoisGuard by domain
+// Helper function to find WhoisGuard by domain (paginates if needed)
 export async function findWhoisGuardByDomain(
   client: NamecheapClient,
   domain: string,
 ): Promise<WhoisGuardItem | null> {
-  const result = await getWhoisGuardList(client, { pageSize: 100 });
+  const target = domain.toLowerCase();
+  const pageSize = 100;
+  let page = 1;
 
-  return (
-    result.items.find((item) => item.domainName.toLowerCase() === domain.toLowerCase()) || null
-  );
+  while (true) {
+    const result = await getWhoisGuardList(client, { page, pageSize });
+    const match = result.items.find((item) => item.domainName.toLowerCase() === target);
+    if (match) {
+      return match;
+    }
+
+    if (result.items.length === 0 || page * pageSize >= result.totalItems) {
+      return null;
+    }
+    page++;
+  }
 }

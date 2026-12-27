@@ -3,8 +3,8 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { reactivateDomain } from '../../lib/api/domains.js';
-import { output, type OutputOptions, success } from '../../lib/output.js';
-import { handleError, validateDomain, ValidationError } from '../../utils/errors.js';
+import { isJsonOutput, output, type OutputOptions, success } from '../../lib/output.js';
+import { handleError, parseIntOption, validateDomain } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
 export const reactivateCommand = new Command('reactivate')
@@ -26,17 +26,17 @@ export const reactivateCommand = new Command('reactivate')
       try {
         validateDomain(domain);
 
-        const years = parseInt(options.years, 10);
-        if (isNaN(years) || years < 1 || years > 10) {
-          throw new ValidationError('Years must be between 1 and 10');
-        }
+        const years = parseIntOption(options.years, 'Years', { min: 1, max: 10 });
+        const jsonOutput = isJsonOutput(options);
 
         const client = getClient();
 
-        console.log(chalk.yellow('Warning:'), 'Domain reactivation may have additional fees.');
-        console.log(chalk.cyan('Domain:'), domain);
-        console.log(chalk.cyan('Renewal period:'), `${years} year${years > 1 ? 's' : ''}`);
-        console.log();
+        if (!jsonOutput) {
+          console.log(chalk.yellow('Warning:'), 'Domain reactivation may have additional fees.');
+          console.log(chalk.cyan('Domain:'), domain);
+          console.log(chalk.cyan('Renewal period:'), `${years} year${years > 1 ? 's' : ''}`);
+          console.log();
+        }
 
         // Confirm reactivation
         if (!options.yes) {
@@ -56,8 +56,8 @@ export const reactivateCommand = new Command('reactivate')
           return reactivateDomain(client, domain, years, options.promoCode);
         });
 
-        if (options.json) {
-          output(result, options);
+        if (jsonOutput) {
+          output(result, { ...options, json: true });
         } else {
           if (result.charged) {
             success(`Domain ${domain} reactivated successfully!`);

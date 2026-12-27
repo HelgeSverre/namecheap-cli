@@ -1,4 +1,5 @@
 import { confirm, input, password, select } from '@inquirer/prompts';
+import type { ContactInfo } from '../lib/api/domains.js';
 
 export async function promptText(message: string, defaultValue?: string): Promise<string> {
   return input({
@@ -137,10 +138,41 @@ export async function promptDnsRecord(): Promise<{
   let mxPref: number | undefined;
   if (type === 'MX') {
     const mxPrefStr = await promptText('MX Priority:', '10');
-    mxPref = parseInt(mxPrefStr, 10) || 10;
+    const parsedMxPref = parseInt(mxPrefStr, 10);
+    mxPref = Number.isNaN(parsedMxPref) ? 10 : parsedMxPref;
   }
 
   return { name, type, address, ttl, mxPref };
+}
+
+export async function promptContactInfo(): Promise<ContactInfo> {
+  const firstName = await input({ message: 'First Name:' });
+  const lastName = await input({ message: 'Last Name:' });
+  const email = await input({ message: 'Email:' });
+  const phone = await input({
+    message: 'Phone (e.g., +1.5551234567):',
+  });
+  const address1 = await input({ message: 'Address Line 1:' });
+  const address2 = await input({ message: 'Address Line 2 (optional):', default: '' });
+  const city = await input({ message: 'City:' });
+  const stateProvince = await input({ message: 'State/Province:' });
+  const postalCode = await input({ message: 'Postal Code:' });
+  const country = await input({ message: 'Country Code (e.g., US, CA, UK):' });
+  const organizationName = await input({ message: 'Organization (optional):', default: '' });
+
+  return {
+    firstName,
+    lastName,
+    email,
+    phone,
+    address1,
+    address2: address2 || undefined,
+    city,
+    stateProvince,
+    postalCode,
+    country: country.toUpperCase(),
+    organizationName: organizationName || undefined,
+  };
 }
 
 // Confirmation for dangerous operations

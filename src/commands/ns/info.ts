@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { getChildNameserverInfo } from '../../lib/api/ns.js';
-import { output, type OutputOptions } from '../../lib/output.js';
+import { isJsonOutput, output, type OutputOptions } from '../../lib/output.js';
 import { handleError, validateDomain } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -21,8 +21,8 @@ export const infoCommand = new Command('info')
         return getChildNameserverInfo(client, domain, nameserver);
       });
 
-      if (options.json) {
-        output(nsInfo, options);
+      if (isJsonOutput(options)) {
+        output(nsInfo, { ...options, json: true });
       } else {
         console.log();
         console.log(chalk.bold('Nameserver Information'));

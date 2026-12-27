@@ -1,5 +1,5 @@
 import { NamecheapClient } from './client.js';
-import { parseDomainCheck, parseDomainInfo, parseDomainList } from './parser.js';
+import { parseDomainCheck, parseDomainInfo, parseDomainList, parseXmlBoolean } from './parser.js';
 import type { Domain, DomainAvailability, DomainInfo, PaginationParams } from './types.js';
 
 interface RawDomain {
@@ -28,8 +28,9 @@ interface RawDomainInfo {
     NumYears?: number;
   };
   Whoisguard?: {
-    '@_Enabled': boolean;
-    '@_ID': string;
+    '@_Enabled': boolean | string;
+    '@_ID'?: string | number;
+    ID?: string | number;
     ExpiredDate?: string;
   };
   DnsDetails?: {
@@ -97,8 +98,8 @@ export async function getDomainInfo(client: NamecheapClient, domain: string): Pr
     isPremium: raw['@_IsPremium'],
     dnsProviderType: raw.DnsDetails?.['@_ProviderType'] || 'Unknown',
     whoisGuard: {
-      enabled: raw.Whoisguard?.['@_Enabled'] || false,
-      id: raw.Whoisguard?.['@_ID'] || '',
+      enabled: parseXmlBoolean(raw.Whoisguard?.['@_Enabled']),
+      id: String(raw.Whoisguard?.ID ?? raw.Whoisguard?.['@_ID'] ?? ''),
       expiredDate: raw.Whoisguard?.ExpiredDate || '',
     },
     createdDate: raw.DomainDetails?.CreatedDate || '',
@@ -242,7 +243,7 @@ export async function registerDomain(
     DomainCreateResult?: {
       '@_Domain': string;
       '@_Registered': boolean;
-      '@_ChargedAmount': number;
+      '@_ChargedAmount': number | string;
       '@_DomainID': number;
       '@_OrderID': number;
       '@_TransactionID': number;
@@ -323,7 +324,7 @@ export async function renewDomain(
       '@_Renew': boolean;
       '@_OrderID': number;
       '@_TransactionID': number;
-      '@_ChargedAmount': number;
+      '@_ChargedAmount': number | string;
       DomainDetails?: {
         ExpiredDate?: string;
       };
@@ -355,7 +356,7 @@ export async function reactivateDomain(
 ): Promise<RenewalResult> {
   const params: Record<string, string | number | boolean> = {
     DomainName: domain,
-    Years: years,
+    YearsToAdd: years,
   };
 
   if (promoCode) {
@@ -369,7 +370,7 @@ export async function reactivateDomain(
       '@_IsSuccess': boolean;
       '@_OrderID': number;
       '@_TransactionID': number;
-      '@_ChargedAmount': number;
+      '@_ChargedAmount': number | string;
     };
   };
 

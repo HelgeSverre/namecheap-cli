@@ -14,6 +14,8 @@ jobs:
   build-binaries:
     name: Build Binaries
     if: github.event_name == 'push'
+    permissions:
+      contents: read
     strategy:
       matrix:
         include:
@@ -45,7 +47,7 @@ jobs:
           bun-version: latest
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
       - name: Build binary
         run: bun build src/index.ts --compile --target=${{ matrix.target }} --outfile dist/${{ matrix.artifact }}
@@ -75,7 +77,7 @@ jobs:
           bun-version: latest
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
       - name: Run tests
         run: bun test
@@ -157,7 +159,7 @@ jobs:
           bun-version: latest
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

@@ -1,9 +1,14 @@
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { NamecheapClient } from '../../lib/api/client.js';
-import { getConfigPath, setCredentials, setSandboxMode } from '../../lib/config.js';
-import { info, success } from '../../lib/output.js';
-import { handleError } from '../../utils/errors.js';
+import { clearClient, NamecheapClient } from '../../lib/api/client.js';
+import {
+  getConfigPath,
+  getCredentialSource,
+  setCredentials,
+  setSandboxMode,
+} from '../../lib/config.js';
+import { info, success, warning } from '../../lib/output.js';
+import { handleError, ValidationError } from '../../utils/errors.js';
 import { detectPublicIp, promptAuthCredentials } from '../../utils/prompts.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -19,6 +24,13 @@ export const loginCommand = new Command('login')
     try {
       let credentials;
       let useSandbox: boolean;
+
+      if ((options.apiUser && !options.apiKey) || (!options.apiUser && options.apiKey)) {
+        throw new ValidationError(
+          'Both --api-user and --api-key are required for non-interactive login',
+          'Provide both flags, or omit both for interactive login',
+        );
+      }
 
       // Check if credentials provided via CLI flags
       if (options.apiUser && options.apiKey) {
@@ -54,21 +66,24 @@ export const loginCommand = new Command('login')
       await withSpinner('Validating credentials...', async () => {
         const client = new NamecheapClient(credentials, useSandbox);
         const response = await client.request('namecheap.users.getBalances');
-
-        if (!response.success) {
-          throw new Error(response.errors.map((e) => e.message).join(', '));
-        }
+        NamecheapClient.handleResponse(response);
       });
 
       // Save credentials and settings
       setCredentials(credentials);
       setSandboxMode(useSandbox);
+      clearClient();
 
       success('Successfully authenticated with Namecheap');
       if (useSandbox) {
         info('Using sandbox environment');
       }
       console.log(chalk.dim(`Config saved to ${getConfigPath()}`));
+      if (getCredentialSource() === 'env') {
+        warning(
+          'Environment variables are currently set and will take precedence over the saved config file.',
+        );
+      }
     } catch (error) {
       handleError(error);
     }

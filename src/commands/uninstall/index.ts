@@ -1,6 +1,6 @@
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { outputJson, success, warning } from '../../lib/output.js';
+import { isJsonOutput, outputJson, success, warning } from '../../lib/output.js';
 import {
   detectCurrentInstall,
   findFootprint,
@@ -49,11 +49,12 @@ export const uninstallCommand = new Command('uninstall')
       const items = findFootprint();
       const install = detectCurrentInstall();
       const skipConfirm = options.force || options.yes;
+      const jsonOutput = isJsonOutput(options);
 
-      if (options.dryRun || items.length === 0) {
-        if (options.json) {
+      if (options.dryRun) {
+        if (jsonOutput) {
           outputJson({
-            dryRun: !!options.dryRun,
+            dryRun: true,
             wouldRemove: items.map(({ kind, path }) => ({ kind, path })),
             packageUninstallCommand: install.command,
           });
@@ -64,6 +65,21 @@ export const uninstallCommand = new Command('uninstall')
         } else {
           printItems(chalk.yellow('Dry run - the following would be removed:'), items);
         }
+        printPackageRemoval(install);
+        return;
+      }
+
+      if (items.length === 0) {
+        if (jsonOutput) {
+          outputJson({
+            dryRun: false,
+            removed: [],
+            failed: [],
+            packageUninstallCommand: install.command,
+          });
+          return;
+        }
+        console.log('Nothing to remove: no config, credentials, completions or caches found.\n');
         printPackageRemoval(install);
         return;
       }
@@ -89,7 +105,7 @@ export const uninstallCommand = new Command('uninstall')
       const results = removeFootprint(items);
       const failed = results.filter((r) => !r.removed);
 
-      if (options.json) {
+      if (jsonOutput) {
         outputJson({
           dryRun: false,
           removed: results.filter((r) => r.removed).map(({ item }) => item.path),

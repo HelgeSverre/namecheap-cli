@@ -16,6 +16,10 @@ export function getOutputFormat(options: OutputOptions): OutputFormat {
   return getDefaultOutput();
 }
 
+export function isJsonOutput(options: OutputOptions): boolean {
+  return getOutputFormat(options) === 'json';
+}
+
 export function outputJson(data: unknown): void {
   console.log(JSON.stringify(data, null, 2));
 }

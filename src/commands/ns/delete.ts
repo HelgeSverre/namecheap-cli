@@ -3,7 +3,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { deleteChildNameserver } from '../../lib/api/ns.js';
-import { output, type OutputOptions, success } from '../../lib/output.js';
+import { isJsonOutput, output, type OutputOptions, success } from '../../lib/output.js';
 import { handleError, validateDomain } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -37,8 +37,8 @@ export const deleteCommand = new Command('delete')
           return deleteChildNameserver(client, domain, nameserver);
         });
 
-        if (options.json) {
-          output({ deleted: true, nameserver, domain }, options);
+        if (isJsonOutput(options)) {
+          output({ deleted: true, nameserver, domain }, { ...options, json: true });
         } else {
           success(`Child nameserver deleted: ${nameserver}`);
         }

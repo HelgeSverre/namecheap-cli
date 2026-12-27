@@ -55,10 +55,14 @@ export async function withSpinner<T>(
   } catch (error) {
     spinner.fail(options?.failText || (error instanceof Error ? error.message : 'Failed'));
     throw error;
+  } finally {
+    if (currentSpinner === spinner) {
+      currentSpinner = null;
+    }
   }
 }
 
-// Check if we're in a TTY (interactive terminal)
+// Check if we're in an interactive TTY
 export function isTTY(): boolean {
-  return process.stdout.isTTY;
+  return process.stdin.isTTY === true && process.stdout.isTTY === true;
 }

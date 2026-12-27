@@ -101,6 +101,7 @@ Config: /home/myuser/.config/namecheap-cli/config.json
 $ namecheap auth status --json
 {
   "authenticated": true,
+  "source": "file",
   "user": "myuser",
   "apiUser": "myuser",
   "clientIp": "203.0.113.42",
@@ -113,3 +114,7 @@ $ namecheap auth status --json
   }
 }
 ```
+
+::: tip
+Credentials can also be provided via environment variables (`NAMECHEAP_API_USER`, `NAMECHEAP_API_KEY`, `NAMECHEAP_USERNAME`, `NAMECHEAP_CLIENT_IP`). When all four are set, they take precedence over `config.json` and `source` is reported as `"env"`.
+:::

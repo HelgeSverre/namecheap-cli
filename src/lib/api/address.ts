@@ -1,4 +1,5 @@
 import { NamecheapClient } from './client.js';
+import { parseXmlBoolean } from './parser.js';
 
 export interface AddressItem {
   id: string;
@@ -51,7 +52,7 @@ export interface AddressInput {
 }
 
 interface RawAddressItem {
-  '@_AddressId': string;
+  '@_AddressId': string | number;
   '@_AddressName': string;
 }
 
@@ -89,9 +90,12 @@ export async function getAddressInfo(
 
   const data = NamecheapClient.handleResponse(response) as {
     GetAddressInfoResult?: {
-      '@_AddressId': string;
-      '@_AddressName': string;
-      '@_Default_YN': boolean;
+      '@_AddressId'?: string | number;
+      '@_AddressName'?: string;
+      '@_Default_YN'?: boolean | string | number;
+      AddressId?: string | number;
+      AddressName?: string;
+      Default_YN?: boolean | string | number;
       FirstName?: string;
       LastName?: string;
       EmailAddress?: string;
@@ -116,8 +120,8 @@ export async function getAddressInfo(
   }
 
   return {
-    id: String(result['@_AddressId']),
-    name: result['@_AddressName'] || '',
+    id: String(result.AddressId ?? result['@_AddressId'] ?? ''),
+    name: result.AddressName || result['@_AddressName'] || '',
     firstName: result.FirstName || '',
     lastName: result.LastName || '',
     email: result.EmailAddress || '',
@@ -133,7 +137,7 @@ export async function getAddressInfo(
     phone: result.Phone || '',
     phoneExt: result.PhoneExt || undefined,
     fax: result.Fax || undefined,
-    default: result['@_Default_YN'] === true,
+    default: parseXmlBoolean(result.Default_YN ?? result['@_Default_YN']),
   };
 }
 
@@ -171,9 +175,9 @@ export async function createAddress(
   const response = await client.request('namecheap.users.address.create', params);
   const data = NamecheapClient.handleResponse(response) as {
     AddressCreateResult?: {
-      '@_AddressId': string;
+      '@_AddressId': string | number;
       '@_AddressName': string;
-      '@_Success': boolean;
+      '@_Success': boolean | string | number;
     };
   };
 
@@ -183,7 +187,7 @@ export async function createAddress(
   }
 
   return {
-    success: result['@_Success'] === true,
+    success: parseXmlBoolean(result['@_Success']),
     addressId: String(result['@_AddressId']),
     addressName: result['@_AddressName'] || '',
   };
@@ -200,9 +204,9 @@ export async function updateAddress(
   const response = await client.request('namecheap.users.address.update', params);
   const data = NamecheapClient.handleResponse(response) as {
     AddressUpdateResult?: {
-      '@_AddressId': string;
+      '@_AddressId': string | number;
       '@_AddressName': string;
-      '@_Success': boolean;
+      '@_Success': boolean | string | number;
     };
   };
 
@@ -212,7 +216,7 @@ export async function updateAddress(
   }
 
   return {
-    success: result['@_Success'] === true,
+    success: parseXmlBoolean(result['@_Success']),
     addressId: String(result['@_AddressId']),
     addressName: result['@_AddressName'] || '',
   };
@@ -228,9 +232,10 @@ export async function deleteAddress(
 
   const data = NamecheapClient.handleResponse(response) as {
     AddressDeleteResult?: {
-      '@_ProfileId': string;
-      '@_UserName': string;
-      '@_Success': boolean;
+      '@_ProfileId': string | number;
+      '@_Username'?: string;
+      '@_UserName'?: string;
+      '@_Success': boolean | string | number;
     };
   };
 
@@ -240,9 +245,9 @@ export async function deleteAddress(
   }
 
   return {
-    success: result['@_Success'] === true,
+    success: parseXmlBoolean(result['@_Success']),
     profileId: String(result['@_ProfileId']),
-    username: result['@_UserName'] || '',
+    username: result['@_Username'] || result['@_UserName'] || '',
   };
 }
 
@@ -256,8 +261,8 @@ export async function setDefaultAddress(
 
   const data = NamecheapClient.handleResponse(response) as {
     AddressSetDefaultResult?: {
-      '@_AddressId': string;
-      '@_Success': boolean;
+      '@_AddressId': string | number;
+      '@_Success': boolean | string | number;
     };
   };
 
@@ -267,7 +272,7 @@ export async function setDefaultAddress(
   }
 
   return {
-    success: result['@_Success'] === true,
+    success: parseXmlBoolean(result['@_Success']),
     addressId: String(result['@_AddressId']),
   };
 }

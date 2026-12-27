@@ -1,6 +1,10 @@
 import { describe, expect, test, beforeEach, afterEach } from 'bun:test';
+import { chmodSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   getCredentials,
+  getCredentialSource,
   setCredentials,
   clearCredentials,
   isAuthenticated,
@@ -8,6 +12,7 @@ import {
   setSandboxMode,
   getDefaultOutput,
   setDefaultOutput,
+  getConfigDir,
   getConfigPath,
   getAllConfig,
   setConfigValue,
@@ -209,6 +214,12 @@ describe('config', () => {
       }).toThrow('Invalid output format');
     });
 
+    test('throws for invalid sandbox value', () => {
+      expect(() => {
+        setConfigValue('sandbox', 'invalid');
+      }).toThrow('Invalid sandbox value');
+    });
+
     test('throws for unknown config key', () => {
       expect(() => {
         setConfigValue('unknownKey', 'value');
@@ -260,5 +271,158 @@ describe('config', () => {
     test('throws for unknown config key', () => {
       expect(() => getConfigValue('unknownKey')).toThrow('Unknown config key');
     });
+  });
+
+  describe('credential hardening', () => {
+    const envKeys = [
+      'NAMECHEAP_API_USER',
+      'NAMECHEAP_API_KEY',
+      'NAMECHEAP_USERNAME',
+      'NAMECHEAP_CLIENT_IP',
+      'NAMECHEAP_SANDBOX',
+    ] as const;
+
+    afterEach(() => {
+      for (const key of envKeys) {
+        delete process.env[key];
+      }
+    });
+
+    test('env vars take priority over config.json when all four are set', () => {
+      setCredentials({
+        apiUser: 'fileuser',
+        apiKey: 'filekey',
+        userName: 'fileuser',
+        clientIp: '1.1.1.1',
+      });
+
+      process.env.NAMECHEAP_API_USER = 'envuser';
+      process.env.NAMECHEAP_API_KEY = 'envkey';
+      process.env.NAMECHEAP_USERNAME = 'envaccount';
+      process.env.NAMECHEAP_CLIENT_IP = '2.2.2.2';
+
+      expect(getCredentialSource()).toBe('env');
+      expect(isAuthenticated()).toBe(true);
+      expect(getCredentials()).toEqual({
+        apiUser: 'envuser',
+        apiKey: 'envkey',
+        userName: 'envaccount',
+        clientIp: '2.2.2.2',
+      });
+      expect(getConfigValue('credentials.apiUser')).toBe('envuser');
+      expect(getConfigValue('credentials.userName')).toBe('envaccount');
+      expect(getConfigValue('credentials.clientIp')).toBe('2.2.2.2');
+    });
+
+    test('works with env vars even when no config.json credentials exist', () => {
+      clearCredentials();
+      expect(getCredentialSource()).toBe('none');
+
+      process.env.NAMECHEAP_API_USER = 'ciuser';
+      process.env.NAMECHEAP_API_KEY = 'cikey';
+      process.env.NAMECHEAP_USERNAME = 'ciuser';
+      process.env.NAMECHEAP_CLIENT_IP = '10.0.0.1';
+
+      expect(getCredentialSource()).toBe('env');
+      expect(isAuthenticated()).toBe(true);
+    });
+
+    test('falls back to config.json without mixing when env vars are incomplete', () => {
+      const fileCreds = {
+        apiUser: 'fileuser',
+        apiKey: 'filekey',
+        userName: 'fileuser',
+        clientIp: '1.1.1.1',
+      };
+      setCredentials(fileCreds);
+
+      // Set only 3 of 4 env vars
+      process.env.NAMECHEAP_API_USER = 'envuser';
+      process.env.NAMECHEAP_API_KEY = 'envkey';
+      process.env.NAMECHEAP_USERNAME = 'envuser';
+      // NAMECHEAP_CLIENT_IP omitted
+
+      expect(getCredentialSource()).toBe('file');
+      expect(getCredentials()).toEqual(fileCreds);
+    });
+
+    test('treats whitespace-only env vars as unset', () => {
+      clearCredentials();
+      process.env.NAMECHEAP_API_USER = 'envuser';
+      process.env.NAMECHEAP_API_KEY = '   ';
+      process.env.NAMECHEAP_USERNAME = 'envuser';
+      process.env.NAMECHEAP_CLIENT_IP = '1.2.3.4';
+
+      expect(getCredentialSource()).toBe('none');
+      expect(getCredentials()).toBeUndefined();
+      expect(isAuthenticated()).toBe(false);
+    });
+
+    test('honours NAMECHEAP_SANDBOX override', () => {
+      setSandboxMode(false);
+      process.env.NAMECHEAP_SANDBOX = 'true';
+      expect(isSandboxMode()).toBe(true);
+
+      process.env.NAMECHEAP_SANDBOX = '1';
+      expect(isSandboxMode()).toBe(true);
+
+      setSandboxMode(true);
+      process.env.NAMECHEAP_SANDBOX = 'false';
+      expect(isSandboxMode()).toBe(false);
+
+      process.env.NAMECHEAP_SANDBOX = '0';
+      expect(isSandboxMode()).toBe(false);
+
+      // Invalid/unrecognized values fall back to config file
+      process.env.NAMECHEAP_SANDBOX = 'maybe';
+      expect(isSandboxMode()).toBe(true);
+    });
+
+    if (process.platform !== 'win32') {
+      test('creates config dir with 0700 and config.json with 0600 permissions', () => {
+        const originalDir = process.env.NAMECHEAP_CLI_CONFIG_DIR;
+        const tempBase = mkdtempSync(join(tmpdir(), 'namecheap-perms-test-'));
+        const freshDir = join(tempBase, 'nested-config');
+
+        try {
+          process.env.NAMECHEAP_CLI_CONFIG_DIR = freshDir;
+
+          setCredentials({
+            apiUser: 'permuser',
+            apiKey: 'secret',
+            userName: 'permuser',
+            clientIp: '127.0.0.1',
+          });
+
+          const dirMode = statSync(getConfigDir()).mode & 0o777;
+          const fileMode = statSync(getConfigPath()).mode & 0o777;
+          expect(dirMode).toBe(0o700);
+          expect(fileMode).toBe(0o600);
+        } finally {
+          process.env.NAMECHEAP_CLI_CONFIG_DIR = originalDir;
+          rmSync(tempBase, { recursive: true, force: true });
+        }
+      });
+
+      test('tightens pre-existing looser config.json permissions to 0600 on write', () => {
+        const originalDir = process.env.NAMECHEAP_CLI_CONFIG_DIR;
+        const tempDir = mkdtempSync(join(tmpdir(), 'namecheap-loosen-test-'));
+
+        try {
+          process.env.NAMECHEAP_CLI_CONFIG_DIR = tempDir;
+          const configFile = join(tempDir, 'config.json');
+          writeFileSync(configFile, JSON.stringify({ sandbox: false, defaultOutput: 'table' }));
+          chmodSync(configFile, 0o644);
+          expect(statSync(configFile).mode & 0o777).toBe(0o644);
+
+          setSandboxMode(true);
+
+          expect(statSync(configFile).mode & 0o777).toBe(0o600);
+        } finally {
+          process.env.NAMECHEAP_CLI_CONFIG_DIR = originalDir;
+          rmSync(tempDir, { recursive: true, force: true });
+        }
+      });
+    }
   });
 });

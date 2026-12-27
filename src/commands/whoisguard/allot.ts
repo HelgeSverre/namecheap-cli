@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { allotWhoisGuard } from '../../lib/api/whoisguard.js';
-import { output, type OutputOptions, success } from '../../lib/output.js';
+import { isJsonOutput, output, type OutputOptions, success } from '../../lib/output.js';
 import { handleError, validateDomain } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -20,8 +20,8 @@ export const allotCommand = new Command('allot')
         return allotWhoisGuard(client, whoisguardId, domain);
       });
 
-      if (options.json) {
-        output({ allotted: true, whoisguardId, domain }, options);
+      if (isJsonOutput(options)) {
+        output({ allotted: true, whoisguardId, domain }, { ...options, json: true });
       } else {
         success(`WhoisGuard ${whoisguardId} assigned to ${domain}`);
       }

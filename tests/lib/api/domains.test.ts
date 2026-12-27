@@ -797,14 +797,35 @@ describe('reactivateDomain', () => {
     expect(result.domainId).toBe(0); // Reactivate doesn't return domain ID
   });
 
-  test('includes years parameter', async () => {
+  test('includes YearsToAdd parameter', async () => {
     const fetchMock = mockFetch(reactivateXml);
     const client = new NamecheapClient(mockCredentials, true);
 
     await reactivateDomain(client, 'expired.com', 2);
 
     const calls = fetchMock.mock.calls as unknown as [string][];
-    expect(calls[0]?.[0]).toContain('Years=2');
+    expect(calls[0]?.[0]).toContain('YearsToAdd=2');
+  });
+
+  test('parses Whoisguard child ID element and tri-state NotAlloted enabled flag in getDomainInfo', async () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+<ApiResponse Status="OK" xmlns="http://api.namecheap.com/xml.response">
+  <Errors /><Warnings />
+  <CommandResponse Type="namecheap.domains.getInfo">
+    <DomainGetInfoResult Status="Ok" ID="1" DomainName="example.com" OwnerName="user" IsOwner="true" IsPremium="false">
+      <DomainDetails><CreatedDate>01/01/2025</CreatedDate><ExpiredDate>01/01/2026</ExpiredDate></DomainDetails>
+      <Whoisguard Enabled="NotAlloted"><ID>0</ID><ExpiredDate>01/01/2026</ExpiredDate></Whoisguard>
+      <DnsDetails ProviderType="FREE" />
+    </DomainGetInfoResult>
+  </CommandResponse>
+</ApiResponse>`;
+    mockFetch(xml);
+
+    const client = new NamecheapClient(mockCredentials, true);
+    const info = await getDomainInfo(client, 'example.com');
+
+    expect(info.whoisGuard.enabled).toBe(false);
+    expect(info.whoisGuard.id).toBe('0');
   });
 
   test('includes promo code when provided', async () => {

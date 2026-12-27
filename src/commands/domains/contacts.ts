@@ -1,7 +1,7 @@
-import { confirm, input } from '@inquirer/prompts';
+import { confirm } from '@inquirer/prompts';
 import chalk from 'chalk';
 import { Command } from 'commander';
-import { readFileSync } from 'fs';
+import { readFileSync } from 'node:fs';
 import { getClient } from '../../lib/api/client.js';
 import {
   type ContactInfo,
@@ -9,8 +9,9 @@ import {
   getContacts,
   setContacts,
 } from '../../lib/api/domains.js';
-import { output, type OutputOptions, success } from '../../lib/output.js';
+import { isJsonOutput, output, type OutputOptions, success } from '../../lib/output.js';
 import { handleError, validateDomain, ValidationError } from '../../utils/errors.js';
+import { promptContactInfo } from '../../utils/prompts.js';
 import { withSpinner } from '../../utils/spinner.js';
 
 export const contactsCommand = new Command('contacts')
@@ -20,6 +21,7 @@ export const contactsCommand = new Command('contacts')
   .option('--json', 'Output as JSON')
   .option('--type <type>', 'Contact type: registrant, tech, admin, auxbilling')
   .option('--file <path>', 'JSON file with contact info (for set action)')
+  .option('-y, --yes', 'Skip confirmation prompt (for set action)')
   .action(
     async (
       domain: string,
@@ -27,29 +29,31 @@ export const contactsCommand = new Command('contacts')
       options: OutputOptions & {
         type?: string;
         file?: string;
+        yes?: boolean;
       },
     ) => {
       try {
         validateDomain(domain);
 
         const client = getClient();
+        const jsonOutput = isJsonOutput(options);
 
         if (action === 'get') {
+          const contactType = options.type ? normalizeContactType(options.type) : undefined;
+
           // Get contacts
           const contacts = await withSpinner('Fetching contacts...', async () => {
             return getContacts(client, domain);
           });
 
-          if (options.json) {
-            if (options.type) {
-              const contactType = options.type.toLowerCase() as keyof DomainContacts;
-              output(contacts[contactType], options);
+          if (jsonOutput) {
+            if (contactType) {
+              output(contacts[contactType], { ...options, json: true });
             } else {
-              output(contacts, options);
+              output(contacts, { ...options, json: true });
             }
           } else {
-            if (options.type) {
-              const contactType = normalizeContactType(options.type);
+            if (contactType && options.type) {
               displayContact(
                 options.type.charAt(0).toUpperCase() + options.type.slice(1),
                 contacts[contactType],
@@ -101,21 +105,27 @@ export const contactsCommand = new Command('contacts')
           }
 
           // Confirm the update
-          const confirmed = await confirm({
-            message: `Update contacts for ${domain}?`,
-            default: true,
-          });
+          if (!options.yes) {
+            const confirmed = await confirm({
+              message: `Update contacts for ${domain}?`,
+              default: true,
+            });
 
-          if (!confirmed) {
-            console.log(chalk.dim('Update cancelled.'));
-            return;
+            if (!confirmed) {
+              console.log(chalk.dim('Update cancelled.'));
+              return;
+            }
           }
 
           await withSpinner('Updating contacts...', async () => {
             return setContacts(client, domain, newContacts);
           });
 
-          success(`Contacts updated for ${domain}`);
+          if (jsonOutput) {
+            output({ updated: true, domain }, { ...options, json: true });
+          } else {
+            success(`Contacts updated for ${domain}`);
+          }
         } else {
           throw new ValidationError(`Invalid action: ${action}`, 'Use "get" or "set"');
         }
@@ -151,34 +161,4 @@ function displayContact(title: string, contact: ContactInfo): void {
   }
   console.log(`           ${contact.city}, ${contact.stateProvince} ${contact.postalCode}`);
   console.log(`           ${contact.country}`);
-}
-
-async function promptContactInfo(): Promise<ContactInfo> {
-  const firstName = await input({ message: 'First Name:' });
-  const lastName = await input({ message: 'Last Name:' });
-  const email = await input({ message: 'Email:' });
-  const phone = await input({
-    message: 'Phone (e.g., +1.5551234567):',
-  });
-  const address1 = await input({ message: 'Address Line 1:' });
-  const address2 = await input({ message: 'Address Line 2 (optional):', default: '' });
-  const city = await input({ message: 'City:' });
-  const stateProvince = await input({ message: 'State/Province:' });
-  const postalCode = await input({ message: 'Postal Code:' });
-  const country = await input({ message: 'Country Code (e.g., US, CA, UK):' });
-  const organizationName = await input({ message: 'Organization (optional):', default: '' });
-
-  return {
-    firstName,
-    lastName,
-    email,
-    phone,
-    address1,
-    address2: address2 || undefined,
-    city,
-    stateProvince,
-    postalCode,
-    country: country.toUpperCase(),
-    organizationName: organizationName || undefined,
-  };
 }

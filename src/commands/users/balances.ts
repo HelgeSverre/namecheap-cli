@@ -2,7 +2,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { getClient } from '../../lib/api/client.js';
 import { getBalances } from '../../lib/api/users.js';
-import { output, type OutputOptions } from '../../lib/output.js';
+import { isJsonOutput, output, type OutputOptions } from '../../lib/output.js';
 import { handleError } from '../../utils/errors.js';
 import { withSpinner } from '../../utils/spinner.js';
 
@@ -17,8 +17,8 @@ export const balancesCommand = new Command('balances')
         return getBalances(client);
       });
 
-      if (options.json) {
-        output(balances, options);
+      if (isJsonOutput(options)) {
+        output(balances, { ...options, json: true });
       } else {
         const rows: [string, string][] = [
           ['Available Balance', formatCurrency(balances.availableBalance, balances.currency)],

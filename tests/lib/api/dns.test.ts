@@ -298,6 +298,29 @@ describe('getEmailForwarding', () => {
     expect(forwards).toEqual([]);
   });
 
+  test('handles single forward with text content (real wire format)', async () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+<ApiResponse Status="OK" xmlns="http://api.namecheap.com/xml.response">
+  <Errors />
+  <Warnings />
+  <CommandResponse Type="namecheap.domains.dns.getEmailForwarding">
+    <DomainDNSGetEmailForwardingResult Domain="example.com">
+      <Forward mailboxid="106551" mailbox="hello">me@example.com</Forward>
+    </DomainDNSGetEmailForwardingResult>
+  </CommandResponse>
+  <Server>PHX01APIEXT05</Server>
+  <ExecutionTime>0.1</ExecutionTime>
+</ApiResponse>`;
+    mockFetch(xml);
+
+    const client = new NamecheapClient(mockCredentials, true);
+    const forwards = await getEmailForwarding(client, 'example.com');
+
+    expect(forwards.length).toBe(1);
+    expect(forwards[0]?.mailbox).toBe('hello');
+    expect(forwards[0]?.forwardTo).toBe('me@example.com');
+  });
+
   test('handles single forward', async () => {
     const xml = `<?xml version="1.0" encoding="utf-8"?>
 <ApiResponse Status="OK" xmlns="http://api.namecheap.com/xml.response">
@@ -522,6 +545,23 @@ describe('setDnsHosts', () => {
     const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     const params = new URLSearchParams(calls[0]?.[1]?.body as string);
     expect(params.get('EmailType')).toBe('FWD');
+  });
+
+  test('throws when setHosts returns IsSuccess="false" despite Status="OK"', async () => {
+    const rejectedXml = `<?xml version="1.0" encoding="utf-8"?>
+<ApiResponse Status="OK" xmlns="http://api.namecheap.com/xml.response">
+  <Errors />
+  <Warnings />
+  <CommandResponse>
+    <DomainDNSSetHostsResult Domain="example.com" IsSuccess="false" />
+  </CommandResponse>
+</ApiResponse>`;
+    mockFetch(rejectedXml);
+    const client = new NamecheapClient(mockCredentials, true);
+
+    await expect(
+      setDnsHosts(client, 'example.com', [{ name: '@', type: 'A', address: '1.2.3.4', ttl: 1800 }]),
+    ).rejects.toThrow('Failed to update DNS records');
   });
 
   test('omits EmailType when there is nothing to send', async () => {

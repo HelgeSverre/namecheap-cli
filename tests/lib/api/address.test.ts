@@ -162,6 +162,39 @@ describe('getAddressInfo', () => {
     global.fetch = originalFetch;
   });
 
+  test('parses child elements for AddressId, AddressName, and Default_YN (real wire format)', async () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+<ApiResponse Status="OK" xmlns="http://api.namecheap.com/xml.response">
+  <Errors /><Warnings />
+  <CommandResponse Type="namecheap.users.address.getInfo">
+    <GetAddressInfoResult>
+      <AddressId>0</AddressId>
+      <AddressName>Primary Address</AddressName>
+      <Default_YN>true</Default_YN>
+      <FirstName>Jane</FirstName>
+      <LastName>Doe</LastName>
+      <EmailAddress>jane@example.com</EmailAddress>
+      <Address1>1 Main St</Address1>
+      <City>Oslo</City>
+      <StateProvince>Oslo</StateProvince>
+      <StateProvinceChoice>P</StateProvinceChoice>
+      <Zip>0150</Zip>
+      <Country>NO</Country>
+      <Phone>+47.12345678</Phone>
+    </GetAddressInfoResult>
+  </CommandResponse>
+</ApiResponse>`;
+    mockFetch(xml);
+
+    const client = new NamecheapClient(mockCredentials, true);
+    const result = await getAddressInfo(client, '0');
+
+    expect(result.id).toBe('0');
+    expect(result.name).toBe('Primary Address');
+    expect(result.default).toBe(true);
+    expect(result.firstName).toBe('Jane');
+  });
+
   test('returns full address details', async () => {
     const xml = `<?xml version="1.0" encoding="utf-8"?>
 <ApiResponse Status="OK" xmlns="http://api.namecheap.com/xml.response">

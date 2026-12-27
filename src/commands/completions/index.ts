@@ -29,19 +29,35 @@ function isValidShell(shell: string): shell is Shell {
   return ['bash', 'zsh', 'fish'].includes(shell);
 }
 
+function resolveShell(shellOption?: string, logDetected = false): Shell {
+  if (shellOption) {
+    const shellLower = shellOption.toLowerCase();
+    if (!isValidShell(shellLower)) {
+      console.error(`Unknown shell: ${shellOption}`);
+      console.error('Supported shells: bash, zsh, fish');
+      process.exit(1);
+    }
+    return shellLower;
+  }
+
+  const detected = detectShell();
+  if (!detected) {
+    console.error('Could not detect shell from $SHELL environment variable.');
+    console.error('Please specify the shell with --shell bash|zsh|fish');
+    process.exit(1);
+  }
+  if (logDetected) {
+    console.log(chalk.dim(`Detected shell: ${detected}`));
+  }
+  return detected;
+}
+
 const printCommand = new Command('print')
   .description('Print shell completion script to stdout')
   .argument('<shell>', 'Shell type: bash, zsh, or fish')
   .action((shell: string) => {
-    const shellLower = shell.toLowerCase();
-
-    if (!isValidShell(shellLower)) {
-      console.error(`Unknown shell: ${shell}`);
-      console.error('Supported shells: bash, zsh, fish');
-      process.exit(1);
-    }
-
-    console.log(generateCompletion(shellLower));
+    const resolved = resolveShell(shell);
+    console.log(generateCompletion(resolved));
   });
 
 const installCommand = new Command('install')
@@ -51,26 +67,7 @@ const installCommand = new Command('install')
   .option('--dry-run', 'Show what would be done without making changes')
   .option('--homebrew', 'Install to Homebrew directories (macOS only)')
   .action((options: { shell?: string; force?: boolean; dryRun?: boolean; homebrew?: boolean }) => {
-    let shell: Shell;
-
-    if (options.shell) {
-      const shellLower = options.shell.toLowerCase();
-      if (!isValidShell(shellLower)) {
-        console.error(`Unknown shell: ${options.shell}`);
-        console.error('Supported shells: bash, zsh, fish');
-        process.exit(1);
-      }
-      shell = shellLower;
-    } else {
-      const detected = detectShell();
-      if (!detected) {
-        console.error('Could not detect shell from $SHELL environment variable.');
-        console.error('Please specify the shell with --shell bash|zsh|fish');
-        process.exit(1);
-      }
-      shell = detected;
-      console.log(chalk.dim(`Detected shell: ${shell}`));
-    }
+    const shell = resolveShell(options.shell, true);
 
     const content = generateCompletion(shell);
     const result = installCompletion(shell, content, {
@@ -101,28 +98,11 @@ const installCommand = new Command('install')
 const uninstallCommand = new Command('uninstall')
   .description('Uninstall shell completions')
   .option('--shell <shell>', 'Shell type: bash, zsh, or fish (auto-detected if not specified)')
-  .action((options: { shell?: string }) => {
-    let shell: Shell;
+  .option('--homebrew', 'Uninstall from Homebrew directories (macOS only)')
+  .action((options: { shell?: string; homebrew?: boolean }) => {
+    const shell = resolveShell(options.shell);
 
-    if (options.shell) {
-      const shellLower = options.shell.toLowerCase();
-      if (!isValidShell(shellLower)) {
-        console.error(`Unknown shell: ${options.shell}`);
-        console.error('Supported shells: bash, zsh, fish');
-        process.exit(1);
-      }
-      shell = shellLower;
-    } else {
-      const detected = detectShell();
-      if (!detected) {
-        console.error('Could not detect shell from $SHELL environment variable.');
-        console.error('Please specify the shell with --shell bash|zsh|fish');
-        process.exit(1);
-      }
-      shell = detected;
-    }
-
-    const result = uninstallCompletion(shell);
+    const result = uninstallCompletion(shell, { homebrew: options.homebrew });
 
     if (!result.success) {
       console.error(chalk.red('Error:'), result.error);
@@ -141,28 +121,10 @@ const uninstallCommand = new Command('uninstall')
 const pathCommand = new Command('path')
   .description('Show where completions would be installed')
   .option('--shell <shell>', 'Shell type: bash, zsh, or fish (auto-detected if not specified)')
-  .action((options: { shell?: string }) => {
-    let shell: Shell;
-
-    if (options.shell) {
-      const shellLower = options.shell.toLowerCase();
-      if (!isValidShell(shellLower)) {
-        console.error(`Unknown shell: ${options.shell}`);
-        console.error('Supported shells: bash, zsh, fish');
-        process.exit(1);
-      }
-      shell = shellLower;
-    } else {
-      const detected = detectShell();
-      if (!detected) {
-        console.error('Could not detect shell from $SHELL environment variable.');
-        console.error('Please specify the shell with --shell bash|zsh|fish');
-        process.exit(1);
-      }
-      shell = detected;
-    }
-
-    console.log(getCompletionPath(shell));
+  .option('--homebrew', 'Show Homebrew completion directory (macOS only)')
+  .action((options: { shell?: string; homebrew?: boolean }) => {
+    const shell = resolveShell(options.shell);
+    console.log(getCompletionPath(shell, { homebrew: options.homebrew }));
   });
 
 export const completionsCommand = new Command('completions')
@@ -170,13 +132,8 @@ export const completionsCommand = new Command('completions')
   .argument('[shell]', 'Shell type: bash, zsh, or fish (for backwards compatibility)')
   .action((shell?: string) => {
     if (shell) {
-      const shellLower = shell.toLowerCase();
-      if (!isValidShell(shellLower)) {
-        console.error(`Unknown shell: ${shell}`);
-        console.error('Supported shells: bash, zsh, fish');
-        process.exit(1);
-      }
-      console.log(generateCompletion(shellLower));
+      const resolved = resolveShell(shell);
+      console.log(generateCompletion(resolved));
     } else {
       completionsCommand.help();
     }
