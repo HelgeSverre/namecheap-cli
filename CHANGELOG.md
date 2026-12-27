@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
+### Added
+
+- **Credential Storage Hardening** ([ADR 0001](docs/adr/0001-credential-hardening.md)):
+  - Config directory is now created/enforced with `0700` permissions, and `config.json` is written with `0600` permissions and unconditionally `chmod 600`'d on every write
+  - Environment-variable credential override via `NAMECHEAP_API_USER`, `NAMECHEAP_API_KEY`, `NAMECHEAP_USERNAME`, and `NAMECHEAP_CLIENT_IP` (all four must be set; partial sets fall back to `config.json` without mixing)
+  - Optional `NAMECHEAP_SANDBOX` (`true`/`1` or `false`/`0`) override to switch environments without modifying `config.json`
+  - `auth status`, `auth logout`, `auth login`, and `config list` report when credentials are loaded from environment variables
+- **CLI Options**:
+  - Added `-y, --yes` to `domains contacts set` for non-interactive updates with `--file`
+  - Added `--homebrew` to `completions uninstall` and `completions path`
+
+### Fixed
+
+- **API Wire-Format Parity** (verified against `namecheap/go-namecheap-sdk`):
+  - `domains.reactivate` now sends `YearsToAdd` instead of `Years`
+  - `domains.getInfo` parses `Whoisguard/ID` as a child element and handles tri-state `Enabled` (`True`/`False`/`NotAlloted`)
+  - `domains.dns.getEmailForwarding` reads the forwarding destination from element text (`#text`) instead of an attribute
+  - `domains.dns.setHosts` now throws when `IsSuccess="false"` despite `Status="OK"`
+  - `users.address.getInfo` reads `AddressId`, `AddressName`, and `Default_YN` from child elements; `users.address.delete` handles lowercase `Username`
+  - `users.changePassword`, `users.create`, and `users.login` send passwords in HTTP `POST` form bodies rather than `GET` query strings
+  - `users.changePassword`, `users.createaddfundsrequest`, `users.getAddFundsStatus`, and `users.login` handle official response attribute casing (`UserID`, `TokenID`, `TransactionID`, `Username`)
+  - `whoisguard.getList` reads sibling `<Paging>`, parses `Expires` / `Status`-derived enabled state, and `findWhoisGuardByDomain()` paginates past the first 100 items
+  - `parseApiResponse()` now throws a descriptive error on non-API HTML/malformed XML responses, and boolean XML parsing handles PascalCase `"True"`/`"False"` and `"1"`/`"0"`
+- **JSON Output & `defaultOutput`**:
+  - Fixed `dns list --json` printing trailing `Total:` text after JSON output
+  - Fixed `domains contacts --type auxbilling --json` outputting `undefined`
+  - Commands now honour `config set defaultOutput json`, emit `[]` for empty list results, and suppress human-readable headers/warnings in JSON mode
+  - `uninstall --json` returns a consistent `{ dryRun: false, removed: [], failed: [] }` schema when nothing is present
+- **Validation & Exit Codes**:
+  - Strict integer/number validation for `--page`, `--page-size`, `--years`, `--ttl`, `--mx-pref`, and `--amount`
+  - `config set sandbox <value>` rejects invalid values instead of coercing them to `false`
+  - `users/*` and `address/*` mutations check `result.success` and set non-zero exit codes on failure (including `users login --json`)
+  - `auth login` surfaces structured `ApiError` suggestions and rejects partial `--api-user`/`--api-key` flags
+  - `domains list` displays total domain count instead of current page count; `updateDnsRecord()` throws if record ID is not found
+  - Fixed Zsh completion single-quote escaping and `local -a` scoping
+  - Fixed `README.md` documenting `config set output json` instead of `defaultOutput`
+- **CI / Tooling**:
+  - `bun run lint` now performs a read-only ESLint check instead of auto-fixing in CI (`bun run lint:fix` added for auto-fix), workflows use `--frozen-lockfile` and minimal `permissions: { contents: read }`, and all 18 ESLint warnings have been resolved
+
 ## [0.2.1] - 2026-10-10
 
 ### Changed
